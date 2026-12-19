@@ -229,6 +229,9 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
   );
 
   const onPaste = useEffectEvent((e: ClipboardEvent) => {
+    // A cell copied from a spreadsheet carries its text and a picture of it. Pasted into a text field, the
+    // text is what was meant: it used to be dropped and the screenshot replaced by the picture.
+    if (isEditable(e.target) && e.clipboardData?.types.includes("text/plain")) return;
     const file = Array.from(e.clipboardData?.files ?? []).find(isImageFile);
     if (!file) return;
     e.preventDefault();

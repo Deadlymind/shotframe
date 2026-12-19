@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { applyStyle, defaultDoc, defaultStyle, newId, styleOf } from "@/lib/shot/defaults";
 import { computeLayout } from "@/lib/shot/geometry";
-import { builtInPresets } from "@/lib/shot/presets";
+import { builtInPresets, loadUserPresets } from "@/lib/shot/presets";
 import { renderScene } from "@/lib/shot/render";
 import type { ShotImage, StylePreset } from "@/lib/shot/types";
 import { cn } from "@/lib/utils";
@@ -55,13 +55,15 @@ function PresetCard({ preset, image, onApply, onDelete }: { preset: StylePreset;
 export function PresetsPanel() {
   const { doc, assets, update, userPresets, setUserPresets } = useEditor();
   const [name, setName] = useState("");
+  // Styles another tab has saved since this one loaded its list: without them, saving here erased them.
+  const othersSaved = () => loadUserPresets().filter((p) => !userPresets.some((u) => u.id === p.id));
   const apply = (preset: StylePreset) => {
     update((d) => applyStyle(d, preset.style));
     toast.success(`Applied “${preset.name}”`);
   };
   const save = () => {
     const label = name.trim() || `My style ${userPresets.length + 1}`;
-    setUserPresets([...userPresets, { id: newId(), name: label.slice(0, 40), style: styleOf(doc) }]);
+    setUserPresets([...othersSaved(), ...userPresets, { id: newId(), name: label.slice(0, 40), style: styleOf(doc) }]);
     setName("");
     toast.success(`Saved “${label}” on this device`);
   };
@@ -95,7 +97,7 @@ export function PresetsPanel() {
                 image={assets.image}
                 onApply={() => apply(p)}
                 onDelete={() => {
-                  setUserPresets(userPresets.filter((x) => x.id !== p.id));
+                  setUserPresets([...othersSaved(), ...userPresets].filter((x) => x.id !== p.id));
                   toast(`Deleted “${p.name}”`);
                 }}
               />

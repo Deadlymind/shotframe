@@ -235,7 +235,10 @@ function FrameSection() {
               type="button"
               variant="outline"
               aria-pressed={active}
-              onClick={() => update((d) => ({ ...d, frame: { ...d.frame, kind: f.id }, layout: { ...d.layout, radius: f.defaultRadius } }))}
+              onClick={() => {
+                // A click on the frame already in use must not reset a radius the user has set.
+                if (!active) update((d) => ({ ...d, frame: { ...d.frame, kind: f.id }, layout: { ...d.layout, radius: f.defaultRadius } }));
+              }}
               className={cn("h-14 flex-col gap-1 text-xs", active && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
             >
               <Icon className="size-4" />

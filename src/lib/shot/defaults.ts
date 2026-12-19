@@ -129,11 +129,22 @@ export function applyStyle(doc: Doc, style: Style): Doc {
     ...doc,
     canvas: s.canvas,
     background: s.background,
-    frame: { ...s.frame, url: doc.frame.url, title: doc.frame.title },
+    // The document's own address and title win; while they are still the defaults, the style's are used.
+    frame: {
+      ...s.frame,
+      url: doc.frame.url !== defaultStyle.frame.url ? doc.frame.url : s.frame.url,
+      title: doc.frame.title !== defaultStyle.frame.title ? doc.frame.title : s.frame.title,
+    },
     layout: s.layout,
     shadow: s.shadow,
     border: s.border,
-    watermark: { ...s.watermark, text: doc.watermark.text, enabled: doc.watermark.enabled || s.watermark.enabled },
+    // When the style is what turns the watermark on, it brings its own text: a saved "acme.dev" used to
+    // come back as the default "Made with ShotFrame".
+    watermark: {
+      ...s.watermark,
+      text: !doc.watermark.enabled && s.watermark.enabled ? s.watermark.text : doc.watermark.text,
+      enabled: doc.watermark.enabled || s.watermark.enabled,
+    },
     caption: { ...doc.caption, ...s.caption },
   };
 }
