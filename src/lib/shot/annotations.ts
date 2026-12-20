@@ -75,6 +75,8 @@ export function drawRedaction(ctx: CanvasRenderingContext2D, a: Annotation, dc: 
   ctx.beginPath();
   ctx.rect(region.x, region.y, region.w, region.h);
   ctx.clip();
+  // Replace the pixels: drawn over a picture with transparency, the original stayed readable underneath.
+  ctx.globalCompositeOperation = "copy";
   if (a.type === "pixelate") {
     const block = Math.max(4, a.strength * unit);
     const make = () => pixelatedRegion(image.source, src, block);

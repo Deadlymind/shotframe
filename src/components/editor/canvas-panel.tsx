@@ -73,7 +73,15 @@ function SizeSection() {
             if (p) patch("canvas", { mode: "preset", presetId: p.id, width: p.width, height: p.height });
           }}
         >
-          <SelectTrigger size="sm" className="w-full text-xs" aria-label="Social post and cover sizes">
+          <SelectTrigger
+            size="sm"
+            className="w-full text-xs"
+            aria-label="Social post and cover sizes"
+            onKeyDown={(e) => {
+              // Letters are tool shortcuts here; without this the closed list also picked a size by typeahead.
+              if (e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+            }}
+          >
             <SelectValue placeholder="Posts and covers…" />
           </SelectTrigger>
           <SelectContent>
@@ -87,9 +95,9 @@ function SizeSection() {
       </FieldRow>
       <FieldRow label="Custom">
         <div className="flex items-center gap-1.5">
-          <SizeInput label="Canvas width in pixels" value={c.mode === "fit" ? layout.W : c.width} onCommit={(width) => patch("canvas", { mode: "custom", presetId: "", width, height: c.mode === "fit" ? layout.H : c.height })} />
+          <SizeInput label="Canvas width in pixels" value={c.mode === "fit" ? layout.W : c.width} onCommit={(width) => patch("canvas", { mode: "custom", presetId: "", width, height: c.mode === "fit" ? Math.min(CANVAS_MAX, layout.H) : c.height })} />
           <span className="text-xs text-muted-foreground">×</span>
-          <SizeInput label="Canvas height in pixels" value={c.mode === "fit" ? layout.H : c.height} onCommit={(height) => patch("canvas", { mode: "custom", presetId: "", height, width: c.mode === "fit" ? layout.W : c.width })} />
+          <SizeInput label="Canvas height in pixels" value={c.mode === "fit" ? layout.H : c.height} onCommit={(height) => patch("canvas", { mode: "custom", presetId: "", height, width: c.mode === "fit" ? Math.min(CANVAS_MAX, layout.W) : c.width })} />
         </div>
       </FieldRow>
       <Button

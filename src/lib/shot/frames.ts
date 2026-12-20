@@ -255,8 +255,9 @@ export function drawFrame(
         ctx.lineTo(cxs[2] - 5 * u, mid + 5 * u);
         ctx.stroke();
       }
-      ctx.restore();
+      // Still inside the card's own clip, so a short screenshot cannot stick out past the rounded corners.
       paintContent([0, 0, R, R], inset > 0 ? insetColor : pal.body);
+      ctx.restore();
       break;
     }
     case "phone":

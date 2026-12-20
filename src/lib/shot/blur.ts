@@ -62,7 +62,24 @@ export function blurredRegion(source: HTMLCanvasElement, region: SourceRegion, r
   ctx.drawImage(source, sx, sy, sw, sh, 0, 0, tiny.width, tiny.height);
   if (radius > 0.01) {
     const img = ctx.getImageData(0, 0, tiny.width, tiny.height);
-    boxBlur(img.data, tiny.width, tiny.height, radius / factor);
+    const px = img.data;
+    // Blur premultiplied colour, or transparent (black) neighbours darken the edges.
+    for (let i = 0; i < px.length; i += 4) {
+      const a = px[i + 3] / 255;
+      if (a === 1) continue;
+      px[i] *= a;
+      px[i + 1] *= a;
+      px[i + 2] *= a;
+    }
+    boxBlur(px, tiny.width, tiny.height, radius / factor);
+    for (let i = 0; i < px.length; i += 4) {
+      const a = px[i + 3];
+      if (a > 0 && a < 255) {
+        px[i] = (px[i] * 255) / a;
+        px[i + 1] = (px[i + 1] * 255) / a;
+        px[i + 2] = (px[i + 2] * 255) / a;
+      }
+    }
     ctx.putImageData(img, 0, 0);
   }
   return tiny;

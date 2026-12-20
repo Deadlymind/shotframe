@@ -105,6 +105,9 @@ function EmptyState({ onPick, onPaste, onSample }: { onPick: () => void; onPaste
   );
 }
 
+/** Never repeats, even when the editor is left and opened again: the annotation panel remembers the last one it honoured. */
+let textFocusRequests = 0;
+
 function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
   const [history, dispatch] = useReducer(historyReducer, undefined, () => initHistory(defaultDoc()));
   const [assets, setAssets] = useState<Assets>(() => ({ image: initialSample ? makeSample(initialSample) : null, bgImage: null }));
@@ -113,7 +116,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
   const [annColor, setAnnColorState] = useState(annotationColors[0]);
   const [tab, setTab] = useState("design");
   const [userPresets, setUserPresetsState] = useState<StylePreset[]>(() => loadUserPresets());
-  const [textFocus, setTextFocus] = useState(0);
+  const [textFocus, setTextFocus] = useState(() => textFocusRequests);
   const [exportOptions, setExportOptions] = useState<ExportOptions>({ format: "png", scale: 2, quality: 0.92 });
   const [busy, setBusy] = useState(false);
   const [dropping, setDropping] = useState(false);
@@ -160,7 +163,10 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
   );
   const annotationCreated = useCallback((a: Annotation) => {
     setTab("annotate");
-    if (a.type === "text") setTextFocus((n) => n + 1);
+    if (a.type === "text") {
+      textFocusRequests += 1;
+      setTextFocus(textFocusRequests);
+    }
   }, []);
   const setUserPresets = useCallback((presets: StylePreset[]) => {
     setUserPresetsState(presets);
