@@ -1,5 +1,6 @@
 "use client";
 
+import { LanguageMenu } from "../../app/language";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
@@ -374,7 +375,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
           <Link href="/" className="flex items-center gap-2 font-heading text-[17px] font-semibold tracking-tight" aria-label="ShotFrame home">
             <LogoMark />
             <span className="hidden sm:inline">
-              Shot<span className="text-brand">Frame</span>
+              <bdi translate="no">Shot<span className="text-brand">Frame</span></bdi>
             </span>
           </Link>
           <nav className="ml-2 hidden items-center lg:flex" aria-label="Site">
@@ -405,6 +406,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+            <LanguageMenu />
             <ThemeToggle />
             <Button type="button" variant="outline" size="icon-lg" disabled={!assets.image || busy} aria-label="Copy image to clipboard" title="Copy image (Ctrl+Shift+C)" onClick={() => void runExport("copy")}>
               <ClipboardCopy />
@@ -423,7 +425,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
                 </div>
                 <div className="tabular flex shrink-0 items-center justify-between gap-3 border-t bg-background px-3 py-1 text-xs text-muted-foreground">
                   <span className="truncate">
-                    {assets.image.name} · {assets.image.width} × {assets.image.height}
+                    <bdi translate="no">{assets.image.name}</bdi> · {assets.image.width} × {assets.image.height}
                   </span>
                   <span className="shrink-0">
                     Canvas {layout.W} × {layout.H}

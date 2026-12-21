@@ -200,7 +200,7 @@ function BackgroundSection() {
           </div>
           {assets.bgImage ? (
             <p className="truncate text-xs text-muted-foreground">
-              {assets.bgImage.name} · {assets.bgImage.width} × {assets.bgImage.height}
+              <bdi translate="no">{assets.bgImage.name}</bdi> · {assets.bgImage.width} × {assets.bgImage.height}
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">The image stays on your device. Until you add one, the solid colour is used.</p>

@@ -41,7 +41,7 @@ function PresetCard({ preset, image, onApply, onDelete }: { preset: StylePreset;
         className="block w-full space-y-1 rounded-lg p-1 text-left outline-offset-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
       >
         <PresetThumb preset={preset} image={image} />
-        <span className="block truncate px-0.5 text-xs font-medium">{preset.name}</span>
+        <span translate={onDelete ? "no" : undefined} className="block truncate px-0.5 text-xs font-medium">{preset.name}</span>
       </button>
       {onDelete ? (
         <Button type="button" size="icon-xs" variant="secondary" aria-label={`Delete preset ${preset.name}`} onClick={onDelete} className="absolute top-2 right-2 shadow-sm">
