@@ -19,7 +19,7 @@ export function SiteHeader() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ms-auto flex items-center gap-1.5">
           <LanguageMenu />
           <ThemeToggle />
           <Button asChild size="lg" className="hidden bg-brand text-brand-foreground hover:bg-brand/90 sm:inline-flex">

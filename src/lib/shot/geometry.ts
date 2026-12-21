@@ -1,5 +1,6 @@
 import { CANVAS_MAX, CANVAS_MIN, fontStack } from "./defaults";
 import { frameInsets, type FrameInsets } from "./frames";
+import { graphemes } from "./text";
 import type { Doc, Point, Rect } from "./types";
 
 /** Row-major 3 by 3 matrix. */
@@ -77,14 +78,25 @@ export function wrapText(ctx: CanvasRenderingContext2D | null, text: string, max
       out.push("");
       continue;
     }
-    let line = words[0];
-    for (let i = 1; i < words.length; i++) {
-      const next = `${line} ${words[i]}`;
-      if (ctx && ctx.measureText(next).width > maxWidth) {
-        out.push(line);
-        line = words[i];
-      } else {
+    let line = "";
+    for (const word of words) {
+      const next = line ? `${line} ${word}` : word;
+      if (!ctx || ctx.measureText(next).width <= maxWidth) {
         line = next;
+        continue;
+      }
+      if (line) out.push(line);
+      line = word;
+      // A Chinese or Japanese headline can be one long run without any spaces.
+      if (ctx.measureText(word).width > maxWidth) {
+        line = "";
+        for (const part of graphemes(word)) {
+          if (line && ctx.measureText(line + part).width > maxWidth) {
+            out.push(line);
+            line = "";
+          }
+          line += part;
+        }
       }
     }
     out.push(line);

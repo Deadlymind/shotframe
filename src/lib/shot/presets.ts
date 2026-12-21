@@ -1,4 +1,5 @@
 import { defaultStyle, shadowPresets } from "./defaults";
+import { t } from "../../i18n";
 import { frameOptions } from "./frames";
 import { patternPresets } from "./backgrounds";
 import type { Style, StylePreset } from "./types";
@@ -123,7 +124,7 @@ export function loadUserPresets(): StylePreset[] {
       .slice(0, 60)
       .map((p, i) => ({
         id: typeof p.id === "string" ? p.id : `user-${i}`,
-        name: typeof p.name === "string" && p.name.trim() ? p.name.slice(0, 40) : `Preset ${i + 1}`,
+        name: typeof p.name === "string" && p.name.trim() ? p.name.slice(0, 40) : `${t("Preset")} ${i + 1}`,
         style: sanitizeStyle(p.style),
       }));
   } catch {

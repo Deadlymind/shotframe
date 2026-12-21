@@ -3,6 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RotateCcw, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { t } from "@/i18n";
+import { localizedDoc } from "@/lib/shot/text";
+import { Message } from "./message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { applyStyle, defaultDoc, defaultStyle, newId, styleOf } from "@/lib/shot/defaults";
@@ -17,7 +20,8 @@ import { Section } from "./controls";
 /** A miniature of the current screenshot in the preset's style, drawn by the real renderer. */
 function PresetThumb({ preset, image }: { preset: StylePreset; image: ShotImage | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const doc = useMemo(() => applyStyle(defaultDoc(), preset.style), [preset]);
+  const { labels } = useEditor();
+  const doc = useMemo(() => localizedDoc(applyStyle(defaultDoc(), preset.style, preset.builtIn), labels), [preset, labels]);
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return;
@@ -38,13 +42,13 @@ function PresetCard({ preset, image, onApply, onDelete }: { preset: StylePreset;
       <button
         type="button"
         onClick={onApply}
-        className="block w-full space-y-1 rounded-lg p-1 text-left outline-offset-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+        className="block w-full space-y-1 rounded-lg p-1 text-start outline-offset-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
       >
         <PresetThumb preset={preset} image={image} />
-        <span translate={onDelete ? "no" : undefined} className="block truncate px-0.5 text-xs font-medium">{preset.name}</span>
+        <span translate="no" dir="auto" className="block truncate px-0.5 text-xs font-medium">{preset.builtIn ? t(preset.name) : preset.name}</span>
       </button>
       {onDelete ? (
-        <Button type="button" size="icon-xs" variant="secondary" aria-label={`Delete preset ${preset.name}`} onClick={onDelete} className="absolute top-2 right-2 shadow-sm">
+        <Button type="button" size="icon-xs" variant="secondary" translate="no" aria-label={t("Delete preset {name}", { name: preset.name })} onClick={onDelete} className="absolute top-2 end-2 shadow-sm">
           <Trash2 />
         </Button>
       ) : null}
@@ -58,14 +62,16 @@ export function PresetsPanel() {
   // Styles another tab has saved since this one loaded its list: without them, saving here erased them.
   const othersSaved = () => loadUserPresets().filter((p) => !userPresets.some((u) => u.id === p.id));
   const apply = (preset: StylePreset) => {
-    update((d) => applyStyle(d, preset.style));
-    toast.success(`Applied “${preset.name}”`);
+    update((d) => applyStyle(d, preset.style, preset.builtIn));
+    toast.success(preset.builtIn
+      ? <Message text={`Applied “${preset.name}”`} />
+      : <Message text="Applied “{name}”" values={{ name: preset.name }} />);
   };
   const save = () => {
-    const label = name.trim() || `My style ${userPresets.length + 1}`;
-    setUserPresets([...othersSaved(), ...userPresets, { id: newId(), name: label.slice(0, 40), style: styleOf(doc) }]);
+    const label = name.trim() || `${t("My style")} ${userPresets.length + 1}`;
+    const saved = setUserPresets([...othersSaved(), ...userPresets, { id: newId(), name: label.slice(0, 40), style: styleOf(doc) }]);
     setName("");
-    toast.success(`Saved “${label}” on this device`);
+    if (saved) toast.success(<Message text="Saved “{name}” on this device" values={{ name: label }} />);
   };
   return (
     <>
@@ -77,7 +83,7 @@ export function PresetsPanel() {
             save();
           }}
         >
-          <Input aria-label="Preset name" value={name} maxLength={40} placeholder="Name this style" className="h-8 text-xs" onChange={(e) => setName(e.target.value)} />
+          <Input aria-label="Preset name" dir="auto" value={name} maxLength={40} placeholder="Name this style" className="h-8 text-xs" onChange={(e) => setName(e.target.value)} />
           <Button type="submit" size="sm">
             <Save /> Save
           </Button>
@@ -97,8 +103,8 @@ export function PresetsPanel() {
                 image={assets.image}
                 onApply={() => apply(p)}
                 onDelete={() => {
-                  setUserPresets([...othersSaved(), ...userPresets].filter((x) => x.id !== p.id));
-                  toast(`Deleted “${p.name}”`);
+                  const saved = setUserPresets([...othersSaved(), ...userPresets].filter((x) => x.id !== p.id));
+                  if (saved) toast(<Message text="Deleted “{name}”" values={{ name: p.name }} />);
                 }}
               />
             ))}

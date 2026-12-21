@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { t } from "@/i18n";
 import { ArrowDownToLine, ArrowUpToLine, Copy, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,16 +51,17 @@ function SelectedSection() {
   };
 
   return (
-    <Section title={annotationLabel(a)}>
+    <Section title={<span translate="no" className="normal-case [overflow-wrap:anywhere]">{annotationLabel(a)}</span>}>
       {a.type === "text" ? (
         <Textarea
           ref={textRef}
           aria-label="Label text"
+          dir="auto"
           value={a.text}
           rows={2}
           maxLength={300}
           className="min-h-0 text-sm"
-          onChange={(e) => updateAnnotation(a.id, { text: e.target.value }, tag("text"))}
+          onChange={(e) => updateAnnotation(a.id, { text: e.target.value, autoText: false }, tag("text"))}
         />
       ) : null}
       {a.type !== "blur" && a.type !== "pixelate" ? (
@@ -140,11 +142,12 @@ export function AnnotatePanel() {
               size="sm"
               variant="outline"
               aria-pressed={tool === t.id}
+              title={t.label}
               onClick={() => setTool(t.id)}
-              className={cn("justify-start gap-1.5 px-2 text-xs", tool === t.id && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
+              className={cn("h-auto min-h-7 justify-start gap-1.5 px-2 py-1 text-xs", tool === t.id && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
             >
               <t.icon className="size-3.5" />
-              <span className="truncate">{t.label.split(" ")[0]}</span>
+              <span className="min-w-0 text-start leading-tight whitespace-normal [overflow-wrap:anywhere]">{t.label.split(" ")[0]}</span>
             </Button>
           ))}
         </div>
@@ -152,7 +155,7 @@ export function AnnotatePanel() {
       </Section>
       <SelectedSection />
       <Section
-        title={`Annotations (${doc.annotations.length})`}
+        title={<span translate="no">{t("Annotations")} ({doc.annotations.length})</span>}
         action={
           doc.annotations.length > 0 ? (
             <Button
@@ -176,17 +179,17 @@ export function AnnotatePanel() {
             {list.map((a) => {
               const Icon = tools.find((t) => t.id === a.type)?.icon;
               return (
-                <li key={a.id} className={cn("flex items-center gap-1 rounded-md border pr-1", selectedId === a.id && "border-brand/50 bg-brand-soft")}>
+                <li key={a.id} className={cn("flex items-center gap-1 rounded-md border pe-1", selectedId === a.id && "border-brand/50 bg-brand-soft")}>
                   <button
                     type="button"
                     aria-pressed={selectedId === a.id}
                     onClick={() => select(a.id)}
-                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
+                    className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-start text-[13px] outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {Icon ? <Icon className="size-3.5 shrink-0 text-muted-foreground" /> : null}
-                    <span className="truncate">{annotationLabel(a)}</span>
+                    <span className="truncate" translate="no">{annotationLabel(a)}</span>
                   </button>
-                  <Button type="button" size="icon-xs" variant="ghost" aria-label={`Delete ${annotationLabel(a)}`} onClick={() => deleteAnnotation(a.id)}>
+                  <Button type="button" size="icon-xs" variant="ghost" translate="no" aria-label={t("Delete {label}", { label: annotationLabel(a) })} onClick={() => deleteAnnotation(a.id)}>
                     <Trash2 />
                   </Button>
                 </li>

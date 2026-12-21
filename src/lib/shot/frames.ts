@@ -1,5 +1,6 @@
 import { rgba } from "./color";
 import { fontStack } from "./defaults";
+import { graphemes, textDirection } from "./text";
 import type { Doc, FrameKind, Rect } from "./types";
 
 /**
@@ -70,9 +71,9 @@ export function roundRectPath(ctx: CanvasRenderingContext2D, x: number, y: numbe
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (maxWidth <= 0) return "";
   if (ctx.measureText(text).width <= maxWidth) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1);
-  return t.length > 1 ? `${t}…` : "";
+  const parts = graphemes(text);
+  while (parts.length && ctx.measureText(parts.join("") + "…").width > maxWidth) parts.pop();
+  return parts.length ? parts.join("") + "…" : "";
 }
 
 type CardGeometry = { cardW: number; cardH: number; content: Rect; image: Rect; u: number };
@@ -212,6 +213,7 @@ export function drawFrame(
           ctx.font = `500 ${(13 * u).toFixed(2)}px ${sans}`;
           ctx.fillStyle = pal.text;
           ctx.textAlign = "center";
+          ctx.direction = "ltr";
           const label = fitText(ctx, doc.frame.url, fieldW - 44 * u);
           const labelW = ctx.measureText(label).width;
           ctx.fillText(label, fieldX + fieldW / 2 + 7 * u, mid + 0.5 * u);
@@ -240,7 +242,11 @@ export function drawFrame(
         ctx.font = `600 ${(13 * u).toFixed(2)}px ${sans}`;
         ctx.fillStyle = pal.text;
         ctx.textAlign = "center";
-        ctx.fillText(fitText(ctx, doc.frame.title, cardW - 240 * u), cardW / 2, mid + 0.5 * u);
+        ctx.direction = textDirection(doc.frame.title);
+        // On narrow phone shots use the space between the app icon and the controls.
+        const title = fitText(ctx, doc.frame.title, cardW - 148 * u);
+        const center = Math.min(cardW / 2, cardW - 106 * u - ctx.measureText(title).width / 2);
+        ctx.fillText(title, center, mid + 0.5 * u);
         ctx.strokeStyle = pal.text;
         ctx.lineWidth = 1.5 * u;
         ctx.lineCap = "round";

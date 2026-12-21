@@ -9,7 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { normalizeHex } from "@/lib/shot/color";
 import { cn } from "@/lib/utils";
 
-export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export function Section({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-3 border-b px-4 py-4 last:border-b-0">
       <div className="flex min-h-6 items-center justify-between gap-2">
@@ -40,9 +40,9 @@ export function SliderField({
 }) {
   return (
     <div className="grid grid-cols-[5.5rem_1fr_3rem] items-center gap-2">
-      <span className="truncate text-[13px] text-foreground/80">{label}</span>
+      <span className="text-[13px] leading-snug text-foreground/80 [overflow-wrap:anywhere]">{label}</span>
       <Slider aria-label={label} value={[value]} min={min} max={max} step={step} onValueChange={(v) => onChange(v[0])} />
-      <span className="tabular text-right text-xs text-muted-foreground">
+      <span dir="ltr" className="tabular text-right text-xs text-muted-foreground">
         {Number.isInteger(step) ? Math.round(value) : value.toFixed(1)}
         {suffix}
       </span>
@@ -57,7 +57,7 @@ export function SwitchField({ label, checked, onChange }: { label: string; check
       <Label htmlFor={id} className="text-[13px] font-normal text-foreground/80">
         {label}
       </Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+      <Switch id={id} dir="ltr" checked={checked} onCheckedChange={onChange} />
     </div>
   );
 }
@@ -94,7 +94,7 @@ export function Segmented<T extends string>({
           value={o.value}
           aria-label={o.title}
           title={o.title}
-          className="flex-1 px-1.5 text-xs data-[state=on]:bg-brand-soft data-[state=on]:text-brand"
+          className="h-auto min-h-7 min-w-0 flex-1 px-1 py-1 text-xs leading-tight whitespace-normal [overflow-wrap:anywhere] data-[state=on]:bg-brand-soft data-[state=on]:text-brand"
         >
           {o.label}
         </ToggleGroupItem>
@@ -120,7 +120,7 @@ export function ColorField({
   return (
     <div className="space-y-2">
       <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
-        <Label htmlFor={id} className="truncate text-[13px] font-normal text-foreground/80">
+        <Label htmlFor={id} className="text-[13px] leading-snug font-normal text-foreground/80 [overflow-wrap:anywhere]">
           {label}
         </Label>
         <div className="flex items-center gap-2">
@@ -133,6 +133,7 @@ export function ColorField({
           />
           <Input
             id={id}
+            dir="ltr"
             value={draft ?? value}
             spellCheck={false}
             maxLength={7}
@@ -180,7 +181,7 @@ export function Swatches({ label, colors, value, onPick }: { label: string; colo
 export function FieldRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
-      <Label htmlFor={htmlFor} className="truncate text-[13px] font-normal text-foreground/80">
+      <Label htmlFor={htmlFor} className="text-[13px] leading-snug font-normal text-foreground/80 [overflow-wrap:anywhere]">
         {label}
       </Label>
       {children}

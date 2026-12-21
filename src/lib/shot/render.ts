@@ -5,6 +5,7 @@ import { luminance, rgba } from "./color";
 import { fontStack, shadowPresets, type ShadowLayer } from "./defaults";
 import { drawFrame, roundRectPath } from "./frames";
 import { applyMat, computeLayout, type Layout } from "./geometry";
+import { textDirection } from "./text";
 import type { Assets, Doc } from "./types";
 
 /**
@@ -250,6 +251,7 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
     ctx.textBaseline = "alphabetic";
     for (const line of layout.caption.lines) {
       ctx.font = line.font;
+      ctx.direction = textDirection(line.text);
       ctx.fillText(line.text, layout.caption.x, line.y);
     }
   }
@@ -264,7 +266,8 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
     ctx.textAlign = horizontal === "l" ? "left" : horizontal === "r" ? "right" : "center";
     const x = horizontal === "l" ? margin : horizontal === "r" ? W - margin : W / 2;
     const y = wm.position[0] === "t" ? margin + size * 0.8 : H - margin - size * 0.2;
-    ctx.fillText(wm.text, x, y);
+    ctx.direction = textDirection(wm.text);
+    ctx.fillText(wm.text, x, y, Math.max(1, W - margin * 2));
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   return layout;

@@ -3,6 +3,8 @@ import { readableOn, rgba } from "./color";
 import { createAnnotation, fontStack, toolLabels } from "./defaults";
 import { annotationUnit, getMeasureCtx } from "./geometry";
 import { roundRectPath } from "./frames";
+import { graphemes, textDirection } from "./text";
+import { t } from "../../i18n";
 import type { Annotation, AnnotationType, BoxAnn, Point, Rect, ShotImage, TextAnn } from "./types";
 
 /** Everything here works in screenshot pixels: (0, 0) is the screenshot's top-left corner. */
@@ -180,7 +182,9 @@ export function drawAnnotation(ctx: CanvasRenderingContext2D, a: Annotation, dc:
       }
       ctx.fillStyle = a.bg ? contrast : a.color;
       m.lines.forEach((line, i) => {
-        const tx = b.x + m.padX;
+        ctx.direction = textDirection(line);
+        ctx.textAlign = ctx.direction === "rtl" ? "right" : "left";
+        const tx = b.x + m.padX + (ctx.direction === "rtl" ? m.width : 0);
         const ty = b.y + m.padY + i * m.lineH + m.fs * 0.94;
         if (!a.bg) ctx.strokeText(line, tx, ty);
         ctx.fillText(line, tx, ty);
@@ -297,9 +301,9 @@ export function nudgeSize(a: Annotation, dw: number, dh: number): Annotation {
 }
 
 export function annotationLabel(a: Annotation): string {
-  if (a.type === "text") return `Text: ${a.text.split("\n")[0].slice(0, 24) || "(empty)"}`;
-  if (a.type === "step") return `Step ${a.n}`;
-  return toolLabels[a.type];
+  if (a.type === "text") return t("Text: {text}", { text: graphemes(a.text.split("\n")[0]).slice(0, 24).join("") || t("(empty)") });
+  if (a.type === "step") return t("Step {number}", { number: a.n });
+  return t(toolLabels[a.type]);
 }
 
 /** A sensibly sized annotation placed at a point, for a click without a drag or for the keyboard. */

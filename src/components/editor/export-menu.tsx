@@ -28,7 +28,7 @@ export function ExportMenu({
   const tooLarge = exportTooLarge(doc, assets, options.scale);
   return (
     <div className="flex items-center">
-      <Button type="button" size="lg" disabled={disabled} onClick={onDownload} className="rounded-r-none bg-brand text-brand-foreground hover:bg-brand/90">
+      <Button type="button" size="lg" aria-label="Export" disabled={disabled} onClick={onDownload} className="rounded-e-none bg-brand text-brand-foreground hover:bg-brand/90">
         <Download /> <span className="hidden sm:inline">Export</span>
         <span className="hidden text-xs font-normal opacity-80 md:inline">
           {formatInfo[options.format].label} · {options.scale}x
@@ -40,12 +40,12 @@ export function ExportMenu({
             type="button"
             size="icon-lg"
             aria-label="Export options"
-            className="rounded-l-none border-l border-l-brand-foreground/25 bg-brand text-brand-foreground hover:bg-brand/90"
+            className="rounded-s-none border-s border-s-brand-foreground/25 bg-brand text-brand-foreground hover:bg-brand/90"
           >
             <ChevronDown />
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-80 space-y-3">
+        <PopoverContent align="end" className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto">
           <div>
             <div className="font-heading text-sm font-semibold">Export</div>
             <p className="text-xs text-muted-foreground">The file is made in your browser from the same drawing code as the preview.</p>
@@ -81,11 +81,11 @@ export function ExportMenu({
             />
           ) : null}
           <p className="tabular text-xs text-muted-foreground" data-testid="export-size">
-            Output: {size.width} × {size.height} px
+            Output: <bdi dir="ltr">{size.width} × {size.height} px</bdi>
             {doc.background.kind === "transparent" ? (options.format === "jpeg" ? " · JPEG has no transparency, white is used" : " · transparent background") : ""}
           </p>
           {tooLarge ? <p className="text-xs text-destructive">That is too large for a browser canvas. Pick a smaller scale or canvas size.</p> : null}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 [&_button]:h-auto [&_button]:min-h-8 [&_button]:py-1 [&_button]:whitespace-normal">
             <Button type="button" disabled={disabled || tooLarge} onClick={onDownload} className="bg-brand text-brand-foreground hover:bg-brand/90">
               <Download /> Download
             </Button>

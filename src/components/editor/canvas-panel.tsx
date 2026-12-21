@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { rtl } from "@/i18n";
 import { AlignCenter, AlignLeft, AlignRight, Maximize } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,8 +46,8 @@ function SizeSection() {
   const { doc, patch, layout } = useEditor();
   const c = doc.canvas;
   return (
-    <Section title="Canvas size" action={<span className="tabular text-xs text-muted-foreground">{layout.W} × {layout.H} px</span>}>
-      <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Aspect ratio">
+    <Section title="Canvas size" action={<span dir="ltr" className="tabular text-xs text-muted-foreground">{layout.W} × {layout.H} px</span>}>
+      <div dir="ltr" className="grid grid-cols-6 gap-1.5" role="group" aria-label="Aspect ratio">
         {ratioPresets.map((p) => {
           const active = c.mode === "preset" && c.presetId === p.id;
           return (
@@ -67,6 +68,7 @@ function SizeSection() {
       </div>
       <FieldRow label="Made for">
         <Select
+          dir={rtl() ? "rtl" : "ltr"}
           value={c.mode === "preset" && socialPresets.some((p) => p.id === c.presetId) ? c.presetId : ""}
           onValueChange={(id) => {
             const p = socialPresets.find((s) => s.id === id);
@@ -87,14 +89,14 @@ function SizeSection() {
           <SelectContent>
             {socialPresets.map((p) => (
               <SelectItem key={p.id} value={p.id} className="text-xs">
-                {p.label} · {p.width} × {p.height}
+                {p.label} · <bdi dir="ltr">{p.width} × {p.height}</bdi>
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </FieldRow>
       <FieldRow label="Custom">
-        <div className="flex items-center gap-1.5">
+        <div dir="ltr" className="flex items-center gap-1.5">
           <SizeInput label="Canvas width in pixels" value={c.mode === "fit" ? layout.W : c.width} onCommit={(width) => patch("canvas", { mode: "custom", presetId: "", width, height: c.mode === "fit" ? Math.min(CANVAS_MAX, layout.H) : c.height })} />
           <span className="text-xs text-muted-foreground">×</span>
           <SizeInput label="Canvas height in pixels" value={c.mode === "fit" ? layout.H : c.height} onCommit={(height) => patch("canvas", { mode: "custom", presetId: "", height, width: c.mode === "fit" ? Math.min(CANVAS_MAX, layout.W) : c.width })} />
@@ -126,16 +128,18 @@ function CaptionSection() {
       {c.enabled ? (
         <>
           <Textarea
+            dir="auto"
             aria-label="Title text"
             value={c.title}
             rows={2}
             maxLength={200}
             placeholder="Title"
             className="min-h-0 text-sm"
-            onChange={(e) => patch("caption", { title: e.target.value }, "c.title")}
+            onChange={(e) => patch("caption", { title: e.target.value, autoTitle: false }, "c.title")}
           />
           <Input
             aria-label="Subtitle text"
+            dir="auto"
             value={c.subtitle}
             maxLength={200}
             placeholder="Subtitle (optional)"
@@ -199,10 +203,11 @@ function WatermarkSection() {
             maxLength={80}
             placeholder="yourname.example"
             className="h-8 text-xs"
-            onChange={(e) => patch("watermark", { text: e.target.value }, "w.text")}
+            dir="auto"
+            onChange={(e) => patch("watermark", { text: e.target.value, autoText: false }, "w.text")}
           />
           <FieldRow label="Corner">
-            <div className="grid w-24 grid-cols-3 gap-1" role="group" aria-label="Watermark position">
+            <div dir="ltr" className="grid w-24 grid-cols-3 gap-1" role="group" aria-label="Watermark position">
               {corners.map((p) => (
                 <button
                   key={p.id}

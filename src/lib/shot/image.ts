@@ -93,6 +93,8 @@ export async function loadImage(blob: Blob, name: string): Promise<{ image: Shot
     const h = img.naturalHeight || 800;
     result = toCanvas(img, w, h);
   }
-  const clean = name.replace(/\.[a-z0-9]+$/i, "") || "screenshot";
-  return { image: imageFromCanvas(result.canvas, clean), reduced: result.reduced };
+  const clean = name.replace(/\.[a-z0-9]+$/i, "");
+  const image = imageFromCanvas(result.canvas, clean || "screenshot");
+  if (!clean) image.generatedLabel = "Screenshot";
+  return { image, reduced: result.reduced };
 }

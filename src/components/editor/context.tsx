@@ -2,10 +2,12 @@
 
 import { createContext, useContext } from "react";
 import type { Layout } from "@/lib/shot/geometry";
+import type { CanvasLabels } from "@/lib/shot/text";
 import type { Annotation, Assets, Doc, ShotImage, StylePreset, Tool } from "@/lib/shot/types";
 
 export type EditorApi = {
   doc: Doc;
+  labels: CanvasLabels;
   assets: Assets;
   layout: Layout;
   /** Applies a change. Changes with the same tag that arrive close together are one undo step. */
@@ -27,7 +29,7 @@ export type EditorApi = {
   pickBackground: () => void;
   setBackgroundImage: (image: ShotImage | null) => void;
   userPresets: StylePreset[];
-  setUserPresets: (presets: StylePreset[]) => void;
+  setUserPresets: (presets: StylePreset[]) => boolean;
   /** Bumped to ask the annotation panel to focus its text field. */
   textFocus: number;
 };

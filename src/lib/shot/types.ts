@@ -27,6 +27,7 @@ export type Frame = {
   url: string;
   /** Text in the desktop window's title bar. */
   title: string;
+  autoTitle?: boolean;
 };
 
 export type LayoutSettings = {
@@ -77,6 +78,7 @@ export type Caption = {
   enabled: boolean;
   position: "top" | "bottom";
   title: string;
+  autoTitle?: boolean;
   subtitle: string;
   size: number;
   color: string;
@@ -89,6 +91,7 @@ export type WatermarkPosition = "tl" | "tc" | "tr" | "bl" | "bc" | "br";
 export type Watermark = {
   enabled: boolean;
   text: string;
+  autoText?: boolean;
   position: WatermarkPosition;
   size: number;
   opacity: number;
@@ -105,7 +108,7 @@ export type ArrowAnn = AnnBase & { type: "arrow"; x1: number; y1: number; x2: nu
 export type ShapeAnn = AnnBase & { type: "rect" | "ellipse"; x: number; y: number; w: number; h: number; width: number; fill: boolean };
 export type HighlightAnn = AnnBase & { type: "highlight"; x: number; y: number; w: number; h: number };
 export type RedactAnn = AnnBase & { type: "blur" | "pixelate"; x: number; y: number; w: number; h: number; strength: number };
-export type TextAnn = AnnBase & { type: "text"; x: number; y: number; text: string; size: number; bg: boolean };
+export type TextAnn = AnnBase & { type: "text"; x: number; y: number; text: string; autoText?: boolean; size: number; bg: boolean };
 export type StepAnn = AnnBase & { type: "step"; x: number; y: number; n: number; size: number };
 
 export type Annotation = ArrowAnn | ShapeAnn | HighlightAnn | RedactAnn | TextAnn | StepAnn;
@@ -127,7 +130,7 @@ export type Doc = {
 
 /** The part of a document that a style preset stores. */
 export type Style = Pick<Doc, "canvas" | "background" | "frame" | "layout" | "shadow" | "border" | "watermark"> & {
-  caption: Omit<Caption, "title" | "subtitle" | "enabled">;
+  caption: Omit<Caption, "title" | "subtitle" | "enabled" | "autoTitle">;
 };
 
 export type StylePreset = { id: string; name: string; builtIn?: boolean; style: Style };
@@ -138,6 +141,8 @@ export type ShotImage = {
   width: number;
   height: number;
   name: string;
+  /** Only app-assigned fallback names have a translation key. */
+  generatedLabel?: "Pasted screenshot" | "Screenshot";
   /** Average colour of the outer edge, used for the automatic inset colour. */
   edgeColor: string;
   /** Changes whenever the pixels change; used as a cache key. */

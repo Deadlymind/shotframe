@@ -45,7 +45,7 @@ export function Toolbar({ canUndo, canRedo, onUndo, onRedo }: { canUndo: boolean
         <TooltipContent>Delete selected (Del)</TooltipContent>
       </Tooltip>
       </div>
-      <span className="flex shrink-0 items-center gap-1 border-l pl-1">
+      <span className="flex shrink-0 items-center gap-1 border-s ps-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button type="button" size="icon" variant="ghost" disabled={!canUndo} aria-label="Undo" onClick={onUndo}>

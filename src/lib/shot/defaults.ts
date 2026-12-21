@@ -60,7 +60,7 @@ export const fonts: { id: FontId; label: string; stack: string }[] = [
 ];
 
 export function fontStack(id: FontId): string {
-  return (fonts.find((f) => f.id === id) ?? fonts[0]).stack;
+  return '"Loadout Script", ' + (fonts.find((f) => f.id === id) ?? fonts[0]).stack;
 }
 
 export const annotationColors = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#0ea5e9", "#6366f1", "#d946ef", "#111827", "#ffffff"];
@@ -100,31 +100,37 @@ export function defaultDoc(): Doc {
   const s = structuredClone(defaultStyle);
   return {
     ...s,
-    caption: { ...s.caption, enabled: false, title: "Your headline goes here", subtitle: "" },
+    frame: { ...s.frame, autoTitle: true },
+    watermark: { ...s.watermark, autoText: true },
+    caption: { ...s.caption, enabled: false, title: "Your headline goes here", autoTitle: true, subtitle: "" },
     annotations: [],
   };
 }
 
 export function styleOf(doc: Doc): Style {
-  const { enabled: _enabled, title: _title, subtitle: _subtitle, ...captionStyle } = doc.caption;
-  void _enabled;
-  void _title;
-  void _subtitle;
+  // A user preset is a snapshot. Store the visible strings, never editor-only flags.
+  const { position, size, color, align, font } = doc.caption;
+  const frame = { ...doc.frame };
+  const watermark = { ...doc.watermark };
+  delete frame.autoTitle;
+  delete watermark.autoText;
   return structuredClone({
     canvas: doc.canvas,
     background: doc.background,
-    frame: doc.frame,
+    frame,
     layout: doc.layout,
     shadow: doc.shadow,
     border: doc.border,
-    watermark: doc.watermark,
-    caption: captionStyle,
+    watermark,
+    caption: { position, size, color, align, font },
   });
 }
 
 /** Applies a style to a document, keeping its annotations, caption text and frame text. */
-export function applyStyle(doc: Doc, style: Style): Doc {
+export function applyStyle(doc: Doc, style: Style, builtIn = style === defaultStyle): Doc {
   const s = structuredClone(style);
+  const usePresetTitle = doc.frame.autoTitle && !builtIn;
+  const usePresetWatermark = !doc.watermark.enabled && s.watermark.enabled;
   return {
     ...doc,
     canvas: s.canvas,
@@ -133,7 +139,8 @@ export function applyStyle(doc: Doc, style: Style): Doc {
     frame: {
       ...s.frame,
       url: doc.frame.url !== defaultStyle.frame.url ? doc.frame.url : s.frame.url,
-      title: doc.frame.title !== defaultStyle.frame.title ? doc.frame.title : s.frame.title,
+      title: usePresetTitle ? s.frame.title : doc.frame.title,
+      autoTitle: usePresetTitle ? false : doc.frame.autoTitle,
     },
     layout: s.layout,
     shadow: s.shadow,
@@ -142,7 +149,8 @@ export function applyStyle(doc: Doc, style: Style): Doc {
     // come back as the default "Made with ShotFrame".
     watermark: {
       ...s.watermark,
-      text: !doc.watermark.enabled && s.watermark.enabled ? s.watermark.text : doc.watermark.text,
+      text: usePresetWatermark ? s.watermark.text : doc.watermark.text,
+      autoText: usePresetWatermark ? false : doc.watermark.autoText,
       enabled: doc.watermark.enabled || s.watermark.enabled,
     },
     caption: { ...doc.caption, ...s.caption },
@@ -182,7 +190,7 @@ export function createAnnotation(type: AnnotationType, x: number, y: number, col
     case "pixelate":
       return { id, type, color, x, y, w: 0, h: 0, strength: 14 };
     case "text":
-      return { id, type, color, x, y, text: "Label", size: 30, bg: true };
+      return { id, type, color, x, y, text: "Label", autoText: true, size: 30, bg: true };
     case "step": {
       const n = existing.reduce((max, a) => (a.type === "step" ? Math.max(max, a.n) : max), 0) + 1;
       return { id, type, color, x, y, n, size: 46 };

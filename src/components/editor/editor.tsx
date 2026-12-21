@@ -6,6 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
 import { ClipboardCopy, ClipboardPaste, Frame, ImageUp, Layers, PencilLine, Sparkles, SwatchBook, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { rtl, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { localizedDoc } from "@/lib/shot/text";
+import { Message } from "./message";
 import { LogoMark } from "@/components/site/logo";
 import { ThemeToggle } from "@/components/site/theme-toggle";
 import { Button } from "@/components/ui/button";
@@ -74,8 +78,8 @@ function EditorShell() {
 
 function EmptyState({ onPick, onPaste, onSample }: { onPick: () => void; onPaste: () => void; onSample: (id: SampleId) => void }) {
   return (
-    <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto p-4">
-      <div className="bg-dotgrid w-full max-w-xl rounded-3xl border border-dashed border-brand/40 p-6 text-center sm:p-10">
+    <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto p-4">
+      <div className="bg-dotgrid my-auto w-full max-w-xl rounded-3xl border border-dashed border-brand/40 p-6 text-center sm:p-10">
         <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-brand text-brand-foreground shadow-lg shadow-brand/30">
           <ImageUp className="size-7" />
         </div>
@@ -109,9 +113,32 @@ function EmptyState({ onPick, onPaste, onSample }: { onPick: () => void; onPaste
 /** Never repeats, even when the editor is left and opened again: the annotation panel remembers the last one it honoured. */
 let textFocusRequests = 0;
 
+function dimensions({ width, height }: { width: number; height: number }) {
+  const size = `${width} × ${height}`;
+  return rtl() ? `\u2066${size}\u2069` : size;
+}
+
 function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
   const [history, dispatch] = useReducer(historyReducer, undefined, () => initHistory(defaultDoc()));
-  const [assets, setAssets] = useState<Assets>(() => ({ image: initialSample ? makeSample(initialSample) : null, bgImage: null }));
+  const lang = useLocale();
+  const [revision, setRevision] = useState(0);
+  // Canvas pixels, unlike DOM text, do not update on their own when a script font finishes loading.
+  useEffect(() => {
+    if (!document.fonts) return;
+    const repaint = () => setRevision((v) => v + 1);
+    document.fonts.addEventListener("loadingdone", repaint);
+    return () => document.fonts.removeEventListener("loadingdone", repaint);
+  }, []);
+  const labels = useMemo(() => ({
+    lang, revision, windowTitle: t("Untitled"), headline: t("Your headline goes here"),
+    watermark: t("Made with ShotFrame"), label: t("Label"),
+  }), [lang, revision]);
+  const [sampleId, setSampleId] = useState(initialSample);
+  const [files, setAssets] = useState<Assets>({ image: null, bgImage: null });
+  const sample = useMemo(() => sampleId ? makeSample(sampleId, labels.lang) : null, [sampleId, labels]);
+  const assets = useMemo(() => sample ? { ...files, image: sample } : files, [files, sample]);
+  const labelKey = samples.find((s) => s.id === sampleId)?.label ?? assets.image?.generatedLabel;
+  const displayName = lang !== "en" && labelKey ? t(labelKey) : assets.image?.name;
   const [tool, setToolState] = useState<Tool>("select");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [annColor, setAnnColorState] = useState(annotationColors[0]);
@@ -125,7 +152,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
   const bgFileRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
 
-  const doc = history.present;
+  const doc = useMemo(() => localizedDoc(history.present, labels), [history.present, labels]);
   const layout = useMemo(() => computeLayout(doc, assets.image), [doc, assets.image]);
   const selected = useMemo(() => doc.annotations.find((a) => a.id === selectedId) ?? null, [doc.annotations, selectedId]);
 
@@ -171,44 +198,53 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
   }, []);
   const setUserPresets = useCallback((presets: StylePreset[]) => {
     setUserPresetsState(presets);
-    if (!saveUserPresets(presets)) toast.error("Could not save presets in this browser's storage.");
+    const saved = saveUserPresets(presets);
+    if (!saved) toast.error(<Message text="Could not save presets in this browser's storage." />);
+    return saved;
   }, []);
 
-  const addFile = useCallback(async (file: Blob, name: string, target: "image" | "bgImage") => {
+  const addFile = useCallback(async (file: Blob, name: string, target: "image" | "bgImage", fromClipboard = false) => {
     try {
       const { image, reduced } = await loadImage(file, name);
+      if (fromClipboard) image.generatedLabel = "Pasted screenshot";
       setAssets((a) => ({ ...a, [target]: image }));
       if (target === "bgImage") {
         update((d) => ({ ...d, background: { ...d.background, kind: "image" } }));
-      } else if (reduced) {
-        toast.info(`That image was very large, so it was scaled down to ${image.width} × ${image.height}.`);
       } else {
-        toast.success(`Added ${image.width} × ${image.height} screenshot`);
+        setSampleId(null);
+        const values = { size: dimensions(image) };
+        if (reduced) toast.info(<Message text="That image was very large, so it was scaled down to {size}." values={values} />);
+        else toast.success(<Message text="Added {size} screenshot" values={values} />);
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "That file could not be read as an image.");
+      toast.error(<Message text={error instanceof Error && error.name === "Error" ? error.message : "That file could not be read as an image."} />);
     }
   }, [update]);
 
   const loadSample = useCallback((id: SampleId) => {
-    setAssets((a) => ({ ...a, image: makeSample(id) }));
-    toast.success("Sample loaded. Everything in it is made up.");
+    setSampleId(id);
+    setAssets((a) => ({ ...a, image: null }));
+    toast.success(<Message text="Sample loaded. Everything in it is made up." />);
   }, []);
 
   const pasteFromClipboard = useCallback(async () => {
+    const showShortcut = () => toast.info(<Message text="Press Ctrl+V (or ⌘V) to paste a screenshot here." />);
+    if (!navigator.clipboard?.read) {
+      showShortcut();
+      return;
+    }
     try {
-      if (!navigator.clipboard?.read) throw new Error("unsupported");
       const items = await navigator.clipboard.read();
       for (const item of items) {
         const type = item.types.find((t) => t.startsWith("image/"));
         if (type) {
-          await addFile(await item.getType(type), "pasted-screenshot", "image");
+          await addFile(await item.getType(type), "pasted-screenshot", "image", true);
           return;
         }
       }
-      toast.info("There is no image on the clipboard. Copy a screenshot first.");
+      toast.info(<Message text="There is no image on the clipboard. Copy a screenshot first." />);
     } catch {
-      toast.info("Press Ctrl+V (or ⌘V) to paste a screenshot here.");
+      showShortcut();
     }
   }, [addFile]);
 
@@ -219,15 +255,15 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
       try {
         if (mode === "copy") {
           const result = await copyImage(doc, assets, exportOptions.scale);
-          toast.success(`Copied a ${result.width} × ${result.height} PNG to the clipboard`);
+          toast.success(<Message text="Copied a {size} PNG to the clipboard" values={{ size: dimensions(result) }} />);
         } else {
           const result = await exportImage(doc, assets, exportOptions);
           downloadBlob(result.blob, exportFileName(assets.image.name, result));
-          if (result.format !== exportOptions.format) toast.info(`This browser cannot write ${formatInfo[exportOptions.format].label}, so a PNG was saved instead.`);
-          else toast.success(`Saved ${formatInfo[result.format].label}, ${result.width} × ${result.height} px`);
+          if (result.format !== exportOptions.format) toast.info(<Message text={`This browser cannot write ${formatInfo[exportOptions.format].label}, so a PNG was saved instead.`} />);
+          else toast.success(<Message text="Saved {format}, {size} px" values={{ format: formatInfo[result.format].label, size: dimensions(result) }} />);
         }
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "The export failed.");
+        toast.error(<Message text={error instanceof Error && error.name === "Error" ? error.message : "The export failed."} />);
       } finally {
         setBusy(false);
       }
@@ -242,7 +278,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
     const file = Array.from(e.clipboardData?.files ?? []).find(isImageFile);
     if (!file) return;
     e.preventDefault();
-    void addFile(file, file.name || "pasted-screenshot", "image");
+    void addFile(file, file.name || "pasted-screenshot", "image", !file.name);
   });
 
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
@@ -292,6 +328,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
 
   const api: EditorApi = {
     doc,
+    labels,
     assets,
     layout,
     update,
@@ -341,7 +378,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
           setDropping(false);
           const file = Array.from(e.dataTransfer.files).find(isImageFile);
           if (file) void addFile(file, file.name, "image");
-          else toast.error("Drop an image file: PNG, JPEG, WebP, GIF, BMP, AVIF or SVG.");
+          else toast.error(<Message text="Drop an image file: PNG, JPEG, WebP, GIF, BMP, AVIF or SVG." />);
         }}
       >
         <input
@@ -371,7 +408,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
           }}
         />
 
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3">
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-3 max-[390px]:gap-0 max-[390px]:px-1">
           <Link href="/" className="flex items-center gap-2 font-heading text-[17px] font-semibold tracking-tight" aria-label="ShotFrame home">
             <LogoMark />
             <span className="hidden sm:inline">
@@ -386,13 +423,13 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
               Privacy
             </Link>
           </nav>
-          <div className="ml-auto flex items-center gap-1.5">
-            <Button type="button" variant="outline" size="lg" onClick={api.pickImage}>
+          <div className="ms-auto flex items-center gap-1.5">
+            <Button type="button" variant="outline" size="lg" className="max-[390px]:px-1.5" aria-label={assets.image ? "Replace" : "Add image"} onClick={api.pickImage}>
               <Upload /> <span className="hidden sm:inline">{assets.image ? "Replace" : "Add image"}</span>
             </Button>
-            <DropdownMenu>
+            <DropdownMenu dir={rtl() ? "rtl" : "ltr"}>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="lg" aria-label="Load a sample screenshot">
+                <Button type="button" variant="ghost" size="lg" className="max-[390px]:px-1.5" aria-label="Load a sample screenshot">
                   <Sparkles /> <span className="hidden md:inline">Samples</span>
                 </Button>
               </DropdownMenuTrigger>
@@ -425,10 +462,10 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
                 </div>
                 <div className="tabular flex shrink-0 items-center justify-between gap-3 border-t bg-background px-3 py-1 text-xs text-muted-foreground">
                   <span className="truncate">
-                    <bdi translate="no">{assets.image.name}</bdi> · {assets.image.width} × {assets.image.height}
+                    <bdi translate="no">{displayName}</bdi> · <bdi dir="ltr">{assets.image.width} × {assets.image.height}</bdi>
                   </span>
                   <span className="shrink-0">
-                    Canvas {layout.W} × {layout.H}
+                    Canvas <bdi dir="ltr">{layout.W} × {layout.H}</bdi>
                   </span>
                 </div>
               </>
@@ -437,10 +474,10 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
             )}
           </section>
 
-          <aside className="flex min-h-0 flex-1 flex-col border-t bg-background lg:w-[372px] lg:flex-none lg:border-t-0 lg:border-l" aria-label="Settings">
-            <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
+          <aside className="flex min-h-0 flex-1 flex-col border-t bg-background lg:w-[372px] lg:flex-none lg:border-t-0 lg:border-s" aria-label="Settings">
+            <Tabs dir={rtl() ? "rtl" : "ltr"} value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-0">
               <div className="shrink-0 border-b px-3 py-2">
-                <TabsList className="w-full">
+                <TabsList className={cn("w-full max-[370px]:[&_svg]:hidden", lang !== "en" && "min-h-8 items-stretch group-data-horizontal/tabs:h-auto [&_button]:h-auto [&_button]:min-w-0 [&_button]:px-1 [&_button]:whitespace-normal [&_svg]:hidden")}>
                   <TabsTrigger value="design" className="flex-1 gap-1.5 text-xs">
                     <SwatchBook className="size-3.5" /> Design
                   </TabsTrigger>

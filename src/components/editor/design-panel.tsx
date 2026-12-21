@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import { t } from "@/i18n";
 import { AppWindow, Ban, ImagePlus, Laptop, PanelTop, RotateCcw, Smartphone, Tablet, Trash2, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,7 +67,7 @@ function sameStops(a: string[], b: string[]): boolean {
 }
 
 function BackgroundSection() {
-  const { doc, patch, assets, pickBackground, setBackgroundImage } = useEditor();
+  const { doc, patch, assets, labels, pickBackground, setBackgroundImage } = useEditor();
   const bg = doc.background;
   const patternThumbs = useMemo(
     () => patternPresets.map((p) => ({ preset: p, bg: { ...base, kind: "pattern" as const, pattern: { ...bg.pattern, id: p.id, scale: 100 } } })),
@@ -83,7 +84,7 @@ function BackgroundSection() {
             variant="outline"
             aria-pressed={bg.kind === k.id}
             onClick={() => patch("background", { kind: k.id })}
-            className={cn("text-xs", bg.kind === k.id && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
+            className={cn("h-auto min-h-7 px-1 py-1 text-xs leading-tight whitespace-normal", bg.kind === k.id && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
           >
             {k.label}
           </Button>
@@ -114,7 +115,7 @@ function BackgroundSection() {
             onChange={(angle) => patch("background", { gradient: { ...bg.gradient, angle } }, "bg.angle")}
           />
           <FieldRow label="Colours">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {bg.gradient.stops.map((stop, i) => (
                 <input
                   key={i}
@@ -200,7 +201,7 @@ function BackgroundSection() {
           </div>
           {assets.bgImage ? (
             <p className="truncate text-xs text-muted-foreground">
-              <bdi translate="no">{assets.bgImage.name}</bdi> · {assets.bgImage.width} × {assets.bgImage.height}
+              <bdi translate="no">{labels.lang !== "en" && assets.bgImage.generatedLabel ? t(assets.bgImage.generatedLabel) : assets.bgImage.name}</bdi> · <bdi dir="ltr">{assets.bgImage.width} × {assets.bgImage.height}</bdi>
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">The image stays on your device. Until you add one, the solid colour is used.</p>
@@ -239,7 +240,7 @@ function FrameSection() {
                 // A click on the frame already in use must not reset a radius the user has set.
                 if (!active) update((d) => ({ ...d, frame: { ...d.frame, kind: f.id }, layout: { ...d.layout, radius: f.defaultRadius } }));
               }}
-              className={cn("h-14 flex-col gap-1 text-xs", active && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
+              className={cn("h-auto min-h-14 flex-col gap-1 px-1 py-1 text-xs leading-tight whitespace-normal", active && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
             >
               <Icon className="size-4" />
               {f.label}
@@ -262,12 +263,12 @@ function FrameSection() {
       ) : null}
       {frame.kind === "browser" ? (
         <FieldRow label="Address" htmlFor="frame-url">
-          <Input id="frame-url" value={frame.url} maxLength={120} spellCheck={false} className="h-8 text-xs" onChange={(e) => patch("frame", { url: e.target.value }, "frame.url")} />
+          <Input id="frame-url" dir="ltr" value={frame.url} maxLength={120} spellCheck={false} className="h-8 text-xs" onChange={(e) => patch("frame", { url: e.target.value }, "frame.url")} />
         </FieldRow>
       ) : null}
       {frame.kind === "window" ? (
         <FieldRow label="Title" htmlFor="frame-title">
-          <Input id="frame-title" value={frame.title} maxLength={80} className="h-8 text-xs" onChange={(e) => patch("frame", { title: e.target.value }, "frame.title")} />
+          <Input id="frame-title" dir="auto" value={frame.title} maxLength={80} className="h-8 text-xs" onChange={(e) => patch("frame", { title: e.target.value, autoTitle: false }, "frame.title")} />
         </FieldRow>
       ) : null}
     </Section>
@@ -330,7 +331,7 @@ function ShadowSection() {
             variant="outline"
             aria-pressed={sh.preset === p.id}
             onClick={() => patch("shadow", { preset: p.id })}
-            className={cn("px-1 text-xs", sh.preset === p.id && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
+            className={cn("h-auto min-h-7 px-1 py-1 text-xs leading-tight whitespace-normal", sh.preset === p.id && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
           >
             {p.label}
           </Button>
