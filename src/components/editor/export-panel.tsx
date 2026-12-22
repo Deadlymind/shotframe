@@ -27,7 +27,7 @@ export function ExportPanel({ exporter }: { exporter: Exporter }) {
   const clear = look.background.kind === "transparent";
   const blocked = !ready || running !== null;
   // On a phone the format would be far below eleven sizes, so they fold away and say what is ticked.
-  const narrow = useMedia("(max-width: 899px)");
+  const narrow = useMedia("(max-width: 899px), (max-width: 1080px) and (max-height: 500px)");
   const own = look.canvas.mode === "fit" ? "" : sizeText({ width: layout.W, height: layout.H });
   const ticked = [...(sizes.includes(AS_SET) ? ["As on the wall"] : []), ...sizesToPick.filter(({ id }) => sizes.includes(id)).map(({ label }) => label)].map((label) => t(label));
   const list = [{ id: AS_SET, label: "As on the wall", px: own }, ...sizesToPick.map(({ id, label, width, height }) => ({ id, label, px: sizeText({ width, height }) }))].map(({ id, label, px }) => (

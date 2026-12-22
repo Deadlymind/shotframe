@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import { png } from "./samples";
-import { settle, shoot, sizes, watch } from "./site";
+import { overflow, settle, shoot, sizes, watch } from "./site";
 
 const stage = (page: Page) => page.getByRole("application");
 const picture = (page: Page) => stage(page).locator("canvas");
@@ -460,6 +460,26 @@ test("has every section on a phone, within reach of the thumb", async ({ page })
   await page.keyboard.press("Escape");
   const download = await exported(page, () => page.getByRole("button", { name: "Export", exact: true }).click());
   expect(pngSize(await bytesOf(download)).width).toBe(3840);
+  expect(problems).toEqual([]);
+});
+
+test("keeps the picture large on a phone held sideways", async ({ page }) => {
+  const problems = watch(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await open(page);
+  const box = await picture(page).boundingBox();
+  expect(box?.height).toBeGreaterThan(200);
+  await expect(placard(page)).toBeInViewport({ ratio: 0.95 });
+  await shoot(page, "shotframe-sideways");
+  await section(page, "Annotations").click();
+  await settle(page, 300);
+  for (const tool of await page.getByRole("toolbar", { name: "Tools" }).getByRole("button").all()) await expect(tool).toBeInViewport({ ratio: 0.95 });
+  await shoot(page, "shotframe-sideways-marks");
+  await page.setViewportSize({ width: 667, height: 375 });
+  await expect(page.getByRole("button", { name: "Export options" })).toBeInViewport({ ratio: 0.95 });
+  expect(await overflow(page)).toEqual([]);
+  await settle(page, 300);
+  await shoot(page, "shotframe-sideways-small");
   expect(problems).toEqual([]);
 });
 
