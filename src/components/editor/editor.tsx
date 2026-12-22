@@ -424,7 +424,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
               Privacy
             </Link>
           </nav>
-          <div className="ms-auto flex items-center gap-1.5">
+          <div className="ms-auto flex items-center gap-1.5 max-[379px]:[&_.ld-design]:hidden">
             <Button type="button" variant="outline" size="lg" className="max-[390px]:px-1.5" aria-label={assets.image ? "Replace" : "Add image"} onClick={api.pickImage}>
               <Upload /> <span className="hidden sm:inline">{assets.image ? "Replace" : "Add image"}</span>
             </Button>

@@ -81,14 +81,21 @@ const note: Words = {
 const addressIn = (design: Design): string => (design === "new" ? "new-kept" : "classic");
 
 /** Opens this page in the other design. The server sets the cookie, so somebody who stays on the page after all has changed nothing. */
-function change(event: MouseEvent, to: Design): void {
-  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-  event.preventDefault();
+function change(event: MouseEvent<HTMLAnchorElement>, to: Design): void {
   const address = new URL(location.href);
   address.searchParams.set("look", addressIn(to));
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || window.loadoutOpenWork) {
+    // A tab of its own, on the same page. What is open here stays open.
+    event.currentTarget.href = address.href;
+    if (window.loadoutOpenWork) event.currentTarget.target = "_blank";
+    return;
+  }
+  event.preventDefault();
   const style = document.createElement("style");
   style.textContent = showChange;
   document.head.append(style);
+  // Somebody may be asked whether to leave the page, and stay.
+  setTimeout(() => style.remove(), 8000);
   window.scrollTo(0, 0);
   location.replace(address.href);
 }
