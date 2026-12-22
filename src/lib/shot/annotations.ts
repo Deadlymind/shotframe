@@ -473,3 +473,20 @@ export function defaultAnnotationAt(type: AnnotationType, x: number, y: number, 
         : Math.max(0.06 * ih, 40 * unit);
   return { ...a, x: x - bw / iw / 2, y: y - bh / ih / 2, w: bw / iw, h: bh / ih };
 }
+
+/**
+ * Where a drag from `from` to `to` ends while Shift is held: an arrow keeps to steps of 45 degrees, and
+ * everything else is as high as it is wide. All in fractions of the picture.
+ */
+export function evenly(type: AnnotationType, from: Point, to: Point, iw: number, ih: number): Point {
+  const dx = (to.x - from.x) * iw;
+  const dy = (to.y - from.y) * ih;
+  if (type === "arrow") {
+    const step = Math.PI / 4;
+    const turn = Math.round(Math.atan2(dy, dx) / step) * step;
+    const length = Math.hypot(dx, dy);
+    return { x: from.x + (Math.cos(turn) * length) / iw, y: from.y + (Math.sin(turn) * length) / ih };
+  }
+  const side = Math.max(Math.abs(dx), Math.abs(dy));
+  return { x: from.x + ((dx < 0 ? -1 : 1) * side) / iw, y: from.y + ((dy < 0 ? -1 : 1) * side) / ih };
+}

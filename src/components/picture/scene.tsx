@@ -24,15 +24,24 @@ type Props = {
   className?: string;
   /** What the picture shows. Without it the canvas is decoration. */
   label?: string;
+  /** Address of a picture that stands in until this one has been drawn. */
+  first?: string;
+  /** Called after every drawing. */
+  onDrawn?: () => void;
 };
 
 /** A document drawn by the engine that also writes the files, at the size of its box on the page. */
-export function Scene({ doc, assets, fill = false, className, label }: Props) {
+export function Scene({ doc, assets, fill = false, className, label, first, onDrawn }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [cache] = useState(createRenderCache);
   const { w, h } = useSize(canvas);
   const fonts = useFonts();
+  const [drawn, setDrawn] = useState(false);
   const { image, bgImage } = assets;
+  const tell = useRef(onDrawn);
+  useEffect(() => {
+    tell.current = onDrawn;
+  });
 
   useEffect(() => {
     const target = canvas.current;
@@ -40,9 +49,22 @@ export function Scene({ doc, assets, fill = false, className, label }: Props) {
     const frame = requestAnimationFrame(() => {
       const sized = fill ? filling(doc, w, h) : doc;
       renderScene(target, sized, { image, bgImage }, (w * pixelRatio()) / computeLayout(sized, image).W, { cache });
+      setDrawn(true);
+      tell.current?.();
     });
     return () => cancelAnimationFrame(frame);
   }, [doc, image, bgImage, fill, w, h, cache, fonts]);
 
-  return <canvas ref={canvas} className={className} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} />;
+  return (
+    <>
+      {first && !drawn ? <First src={first} /> : null}
+      <canvas ref={canvas} className={className} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })} />
+    </>
+  );
+}
+
+/** A picture that was made earlier. It fills its box like the live one that will take its place. */
+export function First({ src }: { src: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- already as small as it can be, and the build has no image service
+  return <img className="first" src={src} alt="" loading="lazy" decoding="async" />;
 }

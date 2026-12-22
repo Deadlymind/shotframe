@@ -21,8 +21,17 @@ export const frameOptions: { id: FrameKind; label: string; themed: boolean }[] =
   { id: "none", label: "None", themed: false },
 ];
 
-/** Paints for the picture frame: white and black lacquer, oak, walnut, brass, periwinkle, tangerine, bottle green. */
-export const framePaints = ["#ffffff", "#1b1c2e", "#c99a5f", "#5e3b28", "#c8a24a", "#8e9bff", "#ff7a3d", "#24513f"];
+/** What a picture frame can be painted with, besides any other colour. */
+export const framePaints: { name: string; color: string }[] = [
+  { name: "White", color: "#ffffff" },
+  { name: "Black", color: "#1b1c2e" },
+  { name: "Oak", color: "#c99a5f" },
+  { name: "Walnut", color: "#5e3b28" },
+  { name: "Brass", color: "#c8a24a" },
+  { name: "Periwinkle", color: "#8e9bff" },
+  { name: "Tangerine", color: "#ff7a3d" },
+  { name: "Bottle green", color: "#24513f" },
+];
 
 const MOULDING = 38;
 const BROWSER_BAR = 46;
@@ -451,4 +460,25 @@ export function drawFrame(
     ctx.stroke();
     ctx.restore();
   }
+}
+
+/**
+ * One corner of a frame, like the samples on the wall of a framing shop. The context is in canvas units
+ * with the origin at that corner of the frame.
+ */
+export function drawCorner(ctx: CanvasRenderingContext2D, doc: Doc, insetColor: string, picture: { source: HTMLCanvasElement; width: number; height: number } | null): void {
+  const { inset } = doc.layout;
+  const contentW = 300;
+  const contentH = 220;
+  const insets = frameInsets(doc.frame.kind, contentW, 1);
+  const content = { x: insets.l, y: insets.t, w: contentW, h: contentH };
+  const image = { x: content.x + inset, y: content.y + inset, w: contentW - 2 * inset, h: contentH - 2 * inset };
+  const cardH = contentH + insets.t + insets.b;
+  // A laptop is recognised by its base, everything else by its top.
+  if (doc.frame.kind === "laptop") ctx.translate(0, -cardH);
+  drawFrame(ctx, doc, { cardW: contentW + insets.l + insets.r, cardH, content, image, u: 1 }, insetColor, () => {
+    if (!picture) return;
+    const scale = Math.max(image.w / picture.width, image.h / picture.height);
+    ctx.drawImage(picture.source, image.x, image.y, picture.width * scale, picture.height * scale);
+  });
 }

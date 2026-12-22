@@ -1,0 +1,377 @@
+// The main journeys through the editor: frame a sample, change it, undo, export, come back to the draft,
+// crop, cover what is private, and frame many screenshots at once.
+import { readFileSync } from "node:fs";
+import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
+import { png } from "./samples";
+import { settle, shoot, sizes, watch } from "./site";
+
+const stage = (page: Page) => page.getByRole("application");
+const picture = (page: Page) => stage(page).locator("canvas");
+const board = (page: Page) => page.getByRole("toolbar", { name: "What to change" });
+const placard = (page: Page) => page.getByRole("region", { name: "Settings" });
+const section = (page: Page, name: string) => board(page).getByRole("button", { name });
+/** A thing on the shelf. Its radio button is hidden, so the label is what a mouse reaches. */
+const item = (page: Page, name: string) => page.locator(".item", { has: page.getByRole("radio", { name, exact: true }) });
+
+async function open(page: Page, address = "/editor/"): Promise<void> {
+  await page.goto(address);
+  await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
+  await settle(page, 200);
+}
+
+/** The colour of the picture at a point, in fractions of the canvas. */
+async function colorAt(canvas: Locator, x: number, y: number): Promise<number[]> {
+  return canvas.evaluate(
+    (element, [fx, fy]) => {
+      const { width, height } = element as HTMLCanvasElement;
+      const copy = document.createElement("canvas");
+      copy.width = 1;
+      copy.height = 1;
+      const ctx = copy.getContext("2d");
+      ctx?.drawImage(element as HTMLCanvasElement, -Math.floor(fx * width), -Math.floor(fy * height));
+      return [...(ctx?.getImageData(0, 0, 1, 1).data ?? [])];
+    },
+    [x, y] as const,
+  );
+}
+
+const near = (found: number[], hex: string, by = 6) => [1, 3, 5].every((at, i) => Math.abs(found[i] - Number.parseInt(hex.slice(at, at + 2), 16)) <= by);
+
+async function bytesOf(download: Download): Promise<Buffer> {
+  return readFileSync(await download.path());
+}
+const pngSize = (bytes: Buffer) => {
+  expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+};
+/** Names of the files in a ZIP, read from its central directory. */
+function namesIn(zip: Buffer): string[] {
+  const names: string[] = [];
+  for (let at = zip.indexOf("PK\x01\x02", 0, "latin1"); at >= 0; at = zip.indexOf("PK\x01\x02", at + 4, "latin1")) {
+    names.push(zip.subarray(at + 46, at + 46 + zip.readUInt16LE(at + 28)).toString("utf8"));
+  }
+  return names;
+}
+
+async function exported(page: Page, press: () => Promise<void> = () => page.keyboard.press("ControlOrMeta+s")): Promise<Download> {
+  const [download] = await Promise.all([page.waitForEvent("download"), press()]);
+  return download;
+}
+
+/** Drags from one point of the picture to another, in fractions of its canvas. */
+async function drag(page: Page, from: [number, number], to: [number, number], target = stage(page)): Promise<void> {
+  const box = await target.boundingBox();
+  if (!box) throw new Error("There is no picture to draw on.");
+  await page.mouse.move(box.x + from[0] * box.width, box.y + from[1] * box.height);
+  await page.mouse.down();
+  await page.mouse.move(box.x + ((from[0] + to[0]) / 2) * box.width, box.y + ((from[1] + to[1]) / 2) * box.height, { steps: 4 });
+  await page.mouse.move(box.x + to[0] * box.width, box.y + to[1] * box.height, { steps: 4 });
+  await page.mouse.up();
+}
+
+const shot = (name: string, color: string, width = 900, height = 600) =>
+  png(
+    width,
+    height,
+    (x, y) => {
+      const value = Number.parseInt(color.slice(1), 16);
+      const inside = x > width * 0.2 && x < width * 0.8 && y > height * 0.2 && y < height * 0.8;
+      return inside ? [255 - (x % 40), 255 - (y % 60), 240, 255] : [value >> 16, (value >> 8) & 255, value & 255, 255];
+    },
+    name,
+  );
+
+test("frames the sample, undoes, redoes and exports what is on the wall", async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  expect(near(await colorAt(picture(page), 0.02, 0.5), "#8e9bff")).toBe(true);
+
+  await item(page, "Bottle green").click();
+  await expect.poll(async () => near(await colorAt(picture(page), 0.02, 0.5), "#1f4d3a")).toBe(true);
+  await expect.poll(() => page.locator(".room").evaluate((room) => getComputedStyle(room).backgroundColor)).toBe("rgb(31, 77, 58)");
+  await shoot(page, "shotframe-look");
+
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(async () => near(await colorAt(picture(page), 0.02, 0.5), "#8e9bff")).toBe(true);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(async () => near(await colorAt(picture(page), 0.02, 0.5), "#1f4d3a")).toBe(true);
+
+  const download = await exported(page, () => page.getByRole("button", { name: "Export", exact: true }).click());
+  expect(download.suggestedFilename()).toBe("Dashboard-3840x2160.png");
+  const bytes = await bytesOf(download);
+  expect(pngSize(bytes)).toEqual({ width: 3840, height: 2160 });
+  // The file has the same colours as the wall.
+  const corner = await page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))]));
+    const canvas = new OffscreenCanvas(1, 1);
+    const ctx = canvas.getContext("2d");
+    ctx?.drawImage(bitmap, -40, -1080);
+    return [...(ctx?.getImageData(0, 0, 1, 1).data ?? [])];
+  }, bytes.toString("base64"));
+  expect(near(corner, "#1f4d3a", 1)).toBe(true);
+  await expect(page.getByText("Saved Dashboard-3840x2160.png")).toBeVisible();
+  await shoot(page, "shotframe-exported");
+  expect(problems).toEqual([]);
+});
+
+test("finds the draft again after a reload", async ({ page }) => {
+  await open(page);
+  await page.locator('input[type="file"][multiple]').setInputFiles([shot("Invoice list.png", "#d9e4ff")]);
+  await expect(page.getByText("Added 900 × 600 screenshot")).toBeVisible();
+  await section(page, "Frame").click();
+  await item(page, "Walnut").click();
+  await stage(page).focus();
+  await page.keyboard.press("r");
+  await page.keyboard.press("Enter");
+  await expect(placard(page).getByRole("heading", { name: "Rectangle" })).toBeVisible();
+  await page.waitForTimeout(1200);
+
+  await page.reload();
+  await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
+  await expect(page.locator(".switcher-name")).toContainText("Invoice list");
+  await expect(section(page, "Frame")).toContainText("Picture frame");
+  await expect(section(page, "Annotations")).toContainText("1 mark");
+  await section(page, "Frame").click();
+  await expect(page.getByRole("radio", { name: "Walnut" })).toBeChecked();
+  await shoot(page, "shotframe-frames");
+
+  // The privacy page counts it and clears it.
+  await page.goto("/privacy/");
+  await expect(page.getByText("1 screenshot with its look and marks")).toBeVisible();
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(page.getByText("No work and no looks of your own.")).toBeVisible();
+  await open(page);
+  await expect(page.locator(".switcher-name")).toContainText("Dashboard");
+});
+
+test("draws marks with the mouse and really covers what is below", async ({ page }) => {
+  const problems = watch(page);
+  await open(page, "/editor/?sample=code");
+  expect(new URL(page.url()).search).toBe("");
+  const before = await colorAt(picture(page), 0.5, 0.5);
+
+  await page.keyboard.press("x");
+  await expect(placard(page).getByRole("heading", { name: "Cover a region" })).toBeVisible();
+  await drag(page, [0.4, 0.4], [0.62, 0.6]);
+  await expect(placard(page).getByRole("heading", { name: "Cover", exact: true })).toBeVisible();
+  await expect.poll(async () => near(await colorAt(picture(page), 0.5, 0.5), "#14153a", 1)).toBe(true);
+  expect(near(before, "#14153a", 1)).toBe(false);
+
+  await page.keyboard.press("m");
+  await drag(page, [0.3, 0.32], [0.72, 0.34]);
+  await expect(placard(page).getByRole("heading", { name: "Magnifier" })).toBeVisible();
+  await shoot(page, "shotframe-magnifier");
+
+  await page.keyboard.press("t");
+  await drag(page, [0.3, 0.7], [0.3, 0.7]);
+  await page.keyboard.type("Nobody reads this key");
+  await expect(placard(page).getByRole("textbox", { name: "Label text" })).toHaveValue("Nobody reads this key");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("s");
+  await drag(page, [0.25, 0.3], [0.75, 0.75]);
+  await expect(placard(page).getByRole("slider", { name: "Darkness" })).toBeVisible();
+  await section(page, "Annotations").click();
+  await expect(section(page, "Annotations")).toContainText("4 marks");
+  await shoot(page, "shotframe-marks");
+
+  await page.getByRole("button", { name: "Delete Spotlight" }).click();
+  await expect(section(page, "Annotations")).toContainText("3 marks");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(section(page, "Annotations")).toContainText("4 marks");
+  expect(problems).toEqual([]);
+});
+
+test("crops, and trims a plain border by itself", async ({ page }) => {
+  await open(page);
+  const bordered = png(800, 600, (x, y) => (x >= 100 && x < 700 && y >= 60 && y < 540 ? [(x * 7) % 256, (y * 5) % 256, 120, 255] : [240, 240, 240, 255]), "With a border.png");
+  await page.locator('input[type="file"][multiple]').setInputFiles([bordered]);
+  await page.getByRole("button", { name: "Trim it" }).click();
+  await expect(page.getByText("Trimmed the plain border")).toBeVisible();
+
+  await stage(page).focus();
+  await page.keyboard.press("c");
+  const fields = placard(page);
+  await expect(fields.getByRole("spinbutton", { name: "Width" })).toHaveValue("600");
+  await expect(fields.getByRole("spinbutton", { name: "From the top" })).toHaveValue("60");
+  await shoot(page, "shotframe-crop");
+
+  await page.getByRole("group", { name: "The part that stays" }).focus();
+  await page.keyboard.press("Alt+Shift+ArrowLeft");
+  await expect(fields.getByRole("spinbutton", { name: "Width" })).toHaveValue("580");
+  await page.keyboard.press("Enter");
+  await expect(stage(page)).toBeVisible();
+  await page.keyboard.press("c");
+  await expect(fields.getByRole("spinbutton", { name: "Width" })).toHaveValue("580");
+  await page.keyboard.press("Escape");
+  await expect(stage(page)).toBeVisible();
+});
+
+test("frames many screenshots at once and writes one ZIP", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems = watch(page);
+  await open(page);
+  await page.locator('input[type="file"][multiple]').setInputFiles([shot("Orders.png", "#ffd9c2"), shot("Orders.png", "#c2ffd9"), shot("Größen & Preise.png", "#d9c2ff", 500, 900)]);
+  await expect(page.getByText("Added 3 screenshots")).toBeVisible();
+  await expect(page.locator(".switcher-name")).toContainText("1 of 3");
+  await page.keyboard.press("]");
+  await expect(page.locator(".switcher-name")).toContainText("2 of 3");
+  await section(page, "Screenshots").click();
+  await expect(page.locator(".shot")).toHaveCount(3);
+  await settle(page, 600);
+  await shoot(page, "shotframe-batch");
+
+  await page.getByRole("button", { name: "Export options" }).click();
+  await page.getByRole("checkbox", { name: /Story or short video/ }).check();
+  await page.locator(".segments label", { hasText: "1x" }).click();
+  await shoot(page, "shotframe-export");
+  const download = await exported(page, () => page.getByRole("dialog", { name: "Export options" }).getByRole("button", { name: "Export 6 pictures" }).click());
+  expect(download.suggestedFilename()).toBe("framed-screenshots.zip");
+  expect(namesIn(await bytesOf(download)).sort()).toEqual(
+    [
+      "Größen & Preise-1920x1080.png",
+      "Größen & Preise-story-1080x1920.png",
+      "Orders-1920x1080 (2).png",
+      "Orders-1920x1080.png",
+      "Orders-story-1080x1920 (2).png",
+      "Orders-story-1080x1920.png",
+    ].sort(),
+  );
+  expect(problems).toEqual([]);
+});
+
+test("saves a project and opens it again", async ({ page }, info) => {
+  await open(page);
+  await page.locator('input[type="file"][multiple]').setInputFiles([shot("Roadmap.png", "#ffe9a8")]);
+  await item(page, "Poster").click();
+  const saved = await exported(page, () => page.keyboard.press("ControlOrMeta+Shift+s"));
+  expect(saved.suggestedFilename()).toBe("Roadmap.shotframe");
+  const file = info.outputPath("Roadmap.shotframe");
+  await saved.saveAs(file);
+
+  await page.getByRole("button", { name: "Project" }).click();
+  await shoot(page, "shotframe-project");
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(page.locator(".switcher-name")).toContainText("Dashboard");
+  await page.locator('input[type="file"][multiple]').setInputFiles([file]);
+  await expect(page.locator(".switcher-name")).toContainText("Roadmap");
+  await expect(section(page, "Look")).toContainText("Poster");
+});
+
+test("keeps looks of your own", async ({ page }) => {
+  await open(page);
+  await section(page, "Shadow and border").click();
+  await item(page, "Hard").click();
+  await section(page, "Look").click();
+  await expect(section(page, "Look")).toContainText("Your own mix");
+  await placard(page).getByRole("textbox", { name: "Name of your own look" }).fill("Release notes");
+  await placard(page).getByRole("button", { name: "Save this look" }).click();
+  await expect(item(page, "Release notes")).toBeVisible();
+  await item(page, "Orchid").click();
+  await page.reload();
+  await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
+  await item(page, "Release notes").click();
+  await expect(section(page, "Look")).toContainText("Release notes");
+  await expect(section(page, "Shadow and border")).toContainText("Hard");
+});
+
+test("copies the picture to the clipboard and takes one from there", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("ControlOrMeta+Shift+c");
+  await expect(page.getByText("Copied a 3840 × 2160 PNG to the clipboard")).toBeVisible();
+  await page.getByRole("button", { name: "Add screenshots" }).first().click();
+  await shoot(page, "shotframe-add");
+  await page.getByRole("button", { name: "Paste from clipboard" }).click();
+  await expect(page.locator(".switcher-name")).toContainText("Pasted screenshot");
+});
+
+test("works from the first press of the Tab key to the file without a mouse", async ({ page }) => {
+  await open(page);
+  // The rail is one stop, and the arrow keys go through the tools.
+  await page.getByRole("button", { name: /^Select and move/ }).focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("button", { name: /^Arrow/ })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: /^Arrow/ })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Tab");
+  await expect(stage(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(section(page, "Annotations")).toContainText("1 mark");
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Delete");
+  await expect(section(page, "Annotations")).toContainText("None");
+  await page.keyboard.press("ArrowRight");
+  await expect(section(page, "Position")).toContainText("Custom");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(section(page, "Position")).toContainText("Straight");
+  await page.keyboard.press(".");
+  await expect(page.getByRole("button", { name: "Back to work" })).toBeVisible();
+  await shoot(page, "shotframe-away");
+  await page.keyboard.press("Escape");
+  await expect(board(page)).toBeVisible();
+  const download = await exported(page);
+  expect(pngSize(await bytesOf(download)).width).toBe(3840);
+});
+
+test("says what is wrong with a file it cannot open", async ({ page }) => {
+  await open(page);
+  await page.locator('input[type="file"][multiple]').setInputFiles([{ name: "Broken.png", mimeType: "image/png", buffer: Buffer.from("not a picture") }]);
+  await expect(page.getByText("That file could not be read as an image.")).toBeVisible();
+  await expect(page.locator(".switcher-name")).toContainText("Dashboard");
+  await shoot(page, "shotframe-error");
+});
+
+test("has every section on a phone, within reach of the thumb", async ({ page }) => {
+  await page.setViewportSize(sizes.phone);
+  const problems = watch(page);
+  await open(page);
+  await item(page, "Poster").click();
+  await expect.poll(async () => near(await colorAt(picture(page), 0.02, 0.5), "#ffc93c")).toBe(true);
+  await shoot(page, "shotframe-phone-look");
+  await section(page, "Annotations").click();
+  await page.getByRole("button", { name: /^Text label/ }).click();
+  await shoot(page, "shotframe-phone-tool");
+  await stage(page).click({ position: { x: 120, y: 90 } });
+  await page.keyboard.type("Hello from a phone");
+  await expect(placard(page).getByRole("textbox", { name: "Label text" })).toHaveValue("Hello from a phone");
+  await shoot(page, "shotframe-phone-text");
+  await section(page, "Backdrop").click();
+  await settle(page, 300);
+  await shoot(page, "shotframe-phone-backdrop");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.waitForTimeout(1200);
+  await page.reload();
+  await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
+  await expect(section(page, "Look")).toBeVisible();
+  await expect.poll(async () => near(await colorAt(picture(page), 0.02, 0.5), "#ffc93c")).toBe(true);
+  await page.getByRole("button", { name: "Export options" }).click();
+  await shoot(page, "shotframe-phone-export");
+  await page.keyboard.press("Escape");
+  const download = await exported(page, () => page.getByRole("button", { name: "Export", exact: true }).click());
+  expect(pngSize(await bytesOf(download)).width).toBe(3840);
+  expect(problems).toEqual([]);
+});
+
+test("frames the picture on the home page with the keys alone and takes it to the editor", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".hang[data-hung]")).toBeVisible();
+  await page.getByRole("radio", { name: "Gallery wall" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Poster" })).toBeChecked();
+  await expect(page.getByRole("heading", { name: "Poster" })).toBeVisible();
+  const angle = page.getByRole("slider", { name: "Angle of the picture" });
+  await angle.focus();
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press("Shift+ArrowRight");
+  await expect(angle).toHaveAttribute("aria-valuenow", "6");
+  await settle(page, 400);
+  await shoot(page, "shotframe-home-poster");
+  await page.getByRole("link", { name: "Open this in the editor" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/editor\/$/);
+  await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
+  await expect(section(page, "Backdrop")).toContainText("Solid");
+  await section(page, "Position").click();
+  await expect(placard(page).getByRole("slider", { name: "Rotation" })).toHaveValue("6");
+});

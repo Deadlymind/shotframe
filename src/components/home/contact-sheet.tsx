@@ -4,6 +4,7 @@ import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { Scene } from "@/components/picture/scene";
 import { plural, t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
+import { firstPicture } from "@/lib/first";
 import { useSeen } from "@/lib/hooks";
 import { exportBatch } from "@/lib/shot/batch";
 import { canvasPresets, type CanvasPreset } from "@/lib/shot/defaults";
@@ -18,7 +19,7 @@ const sheet = ["story", "post-portrait", "post-square", "og", "thumbnail", "bann
 function PencilMark() {
   return (
     <svg className="pencil" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <path pathLength={1} d="M7 8C24-1 71-2 95 4 103 27 101 74 96 95 70 102 24 101 4 95-3 70-2 28 5 3 9-1 15 1 21 2" vectorEffect="non-scaling-stroke" />
+      <path d="M7 8C24-1 71-2 95 4 103 27 101 74 96 95 70 102 24 101 4 95-3 70-2 28 5 3 9-1 15 1 21 2" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -51,7 +52,7 @@ export function ContactSheet({ image, look, name }: { image: ShotImage | null; l
     const report = await exportBatch(
       wanted.map(({ id }) => ({ name: id, make: async () => ({ doc: docs.get(id) as Doc, assets: { image, bgImage: null } }) })),
       { format: "png", scale: 1, quality: 1 },
-      (_, { width, height, format }) => fileName(`${name} ${width}x${height}`, formatInfo[format].ext),
+      (_, { width, height, format }) => fileName(`${name}-${width}x${height}`, formatInfo[format].ext),
       { onProgress: setDone },
     );
     setDone(null);
@@ -94,12 +95,14 @@ function Proof({ size, doc, image, marked, onToggle }: { size: CanvasPreset; doc
     <label className="proof" data-size={size.id} style={{ "--w": size.width, "--h": size.height } as CSSProperties}>
       <input type="checkbox" className="unseen" checked={marked} onChange={onToggle} />
       <span className="proof-picture">
-        <Scene doc={doc} assets={{ image, bgImage: null }} />
+        <Scene doc={doc} assets={{ image, bgImage: null }} first={firstPicture(size.id)} />
         {marked ? <PencilMark /> : null}
       </span>
-      <span className="proof-name">{size.label}</span>
-      <span className="num proof-size" translate="no">
-        {size.width} × {size.height}
+      <span className="proof-label">
+        <span className="proof-name">{size.label}</span>
+        <span className="num proof-size" translate="no">
+          {size.width} × {size.height}
+        </span>
       </span>
     </label>
   );

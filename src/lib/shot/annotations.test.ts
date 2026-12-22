@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { annBounds, annHandles, annotationAt, defaultAnnotationAt, hitTest, moveAnnotation, nudgeSize, resizeAnnotation } from "./annotations";
+import { annBounds, annHandles, annotationAt, defaultAnnotationAt, evenly, hitTest, moveAnnotation, nudgeSize, resizeAnnotation } from "./annotations";
 import { createAnnotation, toolLabels } from "./defaults";
 import { annotationUnit } from "./geometry";
 import type { Annotation, AnnotationType } from "./types";
@@ -75,5 +75,20 @@ describe("placing and changing marks", () => {
   it("grows with Alt and an arrow key, but never to nothing", () => {
     expect(nudgeSize(box({ id: "b", w: 0.006 }), -0.005, 0)).toMatchObject({ w: 0.005 });
     expect(nudgeSize(createAnnotation("step", 0, 0, "#e8344a", []), 0.005, 0)).toMatchObject({ size: 48 });
+  });
+});
+
+describe("dragging with Shift", () => {
+  it("keeps an arrow on steps of 45 degrees, measured on the screen and not in fractions", () => {
+    const end = evenly("arrow", { x: 0, y: 0 }, { x: 0.5, y: 0.02 }, 1000, 500);
+    expect(end.y).toBeCloseTo(0);
+    const slanted = evenly("arrow", { x: 0, y: 0 }, { x: 0.2, y: 0.36 }, 1000, 500);
+    expect(slanted.x * 1000).toBeCloseTo(slanted.y * 500);
+  });
+
+  it("makes a box as high as it is wide, in the direction of the drag", () => {
+    const end = evenly("rect", { x: 0.5, y: 0.5 }, { x: 0.4, y: 0.52 }, 1000, 500);
+    expect(end.x).toBeCloseTo(0.4);
+    expect(end.y).toBeCloseTo(0.7);
   });
 });

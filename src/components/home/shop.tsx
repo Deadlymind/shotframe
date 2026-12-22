@@ -5,6 +5,7 @@ import { useTheme } from "next-themes";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { filling, pixelRatio, Scene } from "@/components/picture/scene";
 import { locale, t } from "@/i18n";
+import { firstPicture } from "@/lib/first";
 import { calm, type Size, useMounted, useSize } from "@/lib/hooks";
 import { drawBackground } from "@/lib/shot/backgrounds";
 import { backdropFacts, frameName, shadowName } from "@/lib/shot/describe";
@@ -193,6 +194,13 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
             onPointerCancel={letGo}
             onKeyDown={press}
           >
+            {hung ? null : (
+              <picture>
+                <source media="(max-width: 1080px)" srcSet={firstPicture("wall-tall")} />
+                {/* eslint-disable-next-line @next/next/no-img-element -- it is needed at once and is already small */}
+                <img className="first" src={firstPicture("wall-wide")} alt="" fetchPriority="high" />
+              </picture>
+            )}
             <canvas ref={picture} aria-hidden="true" />
           </div>
           <aside className="placard" aria-label="About this look">
@@ -240,10 +248,11 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
         </div>
         <fieldset className="shelf">
           <legend className="unseen">Looks</legend>
-          {wallPresets.map((preset) => (
+          {wallPresets.map((preset, i) => (
             <label key={preset.id} className="shelf-item">
               <input type="radio" className="unseen" name="look" value={preset.id} checked={preset.id === lookId} onChange={() => onLook(preset.id)} />
               <span className="pick shelf-frame">
+                <i style={{ backgroundImage: `url(${firstPicture("shelf")})`, backgroundPositionX: `${(i / (wallPresets.length - 1)) * 100}%` }} />
                 <Thumb style={preset.style} image={small} />
               </span>
               <span className="shelf-name">{preset.name}</span>

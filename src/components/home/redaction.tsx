@@ -1,7 +1,9 @@
 "use client";
 import { type KeyboardEvent, type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Scene } from "@/components/picture/scene";
+import { First, Scene } from "@/components/picture/scene";
 import { locale, t } from "@/i18n";
+import { type BoxGrip, reshape } from "@/lib/box";
+import { firstFinding, firstPicture } from "@/lib/first";
 import { useMedia, useSeen } from "@/lib/hooks";
 import { defaultDoc } from "@/lib/shot/defaults";
 import { letterPixels, survivors } from "@/lib/shot/evidence";
@@ -50,20 +52,7 @@ function plainDoc(mark: RedactAnn): Doc {
   };
 }
 
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
-const LEAST = 0.03;
-type Grip = { corner: string | null; x: number; y: number; box: Rect };
-
-/** Moves or resizes the box and keeps it inside the picture. */
-function reshape({ corner, box }: Pick<Grip, "corner" | "box">, dx: number, dy: number): Rect {
-  if (!corner) return { ...box, x: clamp(box.x + dx, 0, 1 - box.w), y: clamp(box.y + dy, 0, 1 - box.h) };
-  let [x0, y0, x1, y1] = [box.x, box.y, box.x + box.w, box.y + box.h];
-  if (corner.includes("w")) x0 = clamp(x0 + dx, 0, x1 - LEAST);
-  if (corner.includes("e")) x1 = clamp(x1 + dx, x0 + LEAST, 1);
-  if (corner.includes("n")) y0 = clamp(y0 + dy, 0, y1 - LEAST);
-  if (corner.includes("s")) y1 = clamp(y1 + dy, y0 + LEAST, 1);
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-}
+type Grip = { corner: BoxGrip; x: number; y: number; box: Rect };
 
 type Finding = { left: number; all: number };
 
@@ -90,7 +79,8 @@ export function Redaction() {
   const doc = useMemo(() => (box ? plainDoc({ id: "box", type: kind, color: "#8e9bff", strength: 14, ...box }) : null), [box, kind]);
 
   const zoom = useRef<HTMLCanvasElement>(null);
-  const [found, setFound] = useState<Finding | null>(null);
+  const [found, setFound] = useState<Finding | null>(firstFinding);
+  const [looked, setLooked] = useState(false);
   const waiting = useRef<{ exhibit: Exhibit; doc: Doc } | null>(null);
   const busy = useRef(false);
   /** One file after the other, and always the newest state next: dragging never queues up work. */
@@ -117,6 +107,7 @@ export function Redaction() {
           glass.width = Math.round(part.w);
           glass.height = Math.round(part.h);
           glass.getContext("2d")?.drawImage(canvas, part.x, part.y, part.w, part.h, 0, 0, part.w, part.h);
+          setLooked(true);
         }
         opened.close();
         release(canvas);
@@ -142,14 +133,18 @@ export function Redaction() {
   const pull = (event: PointerEvent<HTMLDivElement>) => {
     const bench = event.currentTarget.parentElement?.getBoundingClientRect();
     if (!grip.current || !bench) return;
-    setBox(reshape(grip.current, (event.clientX - grip.current.x) / bench.width, (event.clientY - grip.current.y) / bench.height));
+    const { corner, x, y, box: from } = grip.current;
+    setBox(reshape(from, corner, (event.clientX - x) / bench.width, (event.clientY - y) / bench.height));
+  };
+  const letGo = () => {
+    grip.current = null;
   };
   const press = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 0.05 : 0.01;
     const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step * 2], ArrowDown: [0, step * 2] }[event.key];
     if (!by || !box) return;
     event.preventDefault();
-    setBox(reshape({ corner: event.altKey ? "se" : null, box }, by[0], by[1]));
+    setBox(reshape(box, event.altKey ? "se" : null, by[0], by[1]));
   };
   const coverKey = () => {
     if (!exhibit) return;
@@ -177,7 +172,7 @@ export function Redaction() {
       </div>
       <div className="bench">
         <div className="bench-picture" data-ltr="">
-          <Scene doc={doc} assets={{ image: exhibit?.image ?? null, bgImage: null }} label={t("Made-up code with an API key in it")} />
+          <Scene doc={doc} assets={{ image: exhibit?.image ?? null, bgImage: null }} label={t("Made-up code with an API key in it")} first={firstPicture("code")} />
           {box ? (
             <div
               className="hide-box"
@@ -187,8 +182,8 @@ export function Redaction() {
               style={{ left: `${box.x * 100}%`, top: `${box.y * 100}%`, width: `${box.w * 100}%`, height: `${box.h * 100}%` }}
               onPointerDown={grab}
               onPointerMove={pull}
-              onPointerUp={() => (grip.current = null)}
-              onPointerCancel={() => (grip.current = null)}
+              onPointerUp={letGo}
+              onPointerCancel={letGo}
               onKeyDown={press}
             >
               {["nw", "ne", "se", "sw"].map((corner) => (
@@ -199,7 +194,10 @@ export function Redaction() {
         </div>
       </div>
       <div className="opened" data-gone={gone || undefined}>
-        <canvas ref={zoom} role="img" aria-label="The place of the key in the exported file, enlarged" />
+        <div className="opened-glass">
+          {looked ? null : <First src={firstPicture("opened")} />}
+          <canvas ref={zoom} width={600} height={64} role="img" aria-label="The place of the key in the exported file, enlarged" />
+        </div>
         <p className="opened-count">
           <strong className="num" translate="no">
             {found ? figure(found.left) : "–"}

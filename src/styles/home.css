@@ -42,7 +42,7 @@
 .shop-room {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(220px, 0.92fr) minmax(0, 2.5fr) minmax(200px, 0.8fr);
+  grid-template-columns: minmax(230px, 0.95fr) minmax(0, 2.4fr) minmax(230px, 1fr);
   column-gap: clamp(12px, 2vw, 36px);
   align-items: end;
 }
@@ -81,48 +81,18 @@
   width: 100%;
   height: 100%;
 }
-/* An empty frame hangs there until the picture has been drawn. */
-.hang:not([data-hung])::before {
-  content: "";
-  position: absolute;
-  inset: 9% 0;
-  margin: auto;
-  aspect-ratio: 1.55;
-  max-width: 100%;
-  border: 16px solid #ffffff;
-  background: #e6e7fb;
-  outline: 1px solid rgb(var(--drop) / 0.2);
-  box-shadow: 0 18px 40px rgb(var(--drop) / 0.3);
-  transform: rotate(-2.4deg);
-}
-
-/* The card next to the picture, glued to thick board. */
-.placard {
+.shop .placard {
   position: relative;
   z-index: 3;
   justify-self: end;
   width: 100%;
-  max-width: 280px;
+  max-width: 300px;
   margin-block-end: 40px;
-  padding: 16px 18px;
-  background: var(--paper);
-  color: var(--ink);
-  box-shadow:
-    1px 1px 0 var(--line),
-    2px 2px 0 var(--line),
-    3px 3px 0 var(--line),
-    8px 12px 18px rgb(var(--drop) / 0.22);
-  font-size: 15px;
-  line-height: 1.4;
-  --focus: var(--ink);
 }
-.placard h2 {
+.shop .placard h2 {
   margin-block-end: 8px;
-  font-size: 20px;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
 }
-.placard dl > div {
+.shop .placard dl > div {
   display: flex;
   flex-wrap: wrap;
   gap: 0 12px;
@@ -130,10 +100,10 @@
   padding-block: 6px;
   border-top: 1px solid var(--line);
 }
-.placard dt {
+.shop .placard dt {
   color: var(--ink-2);
 }
-.placard dd {
+.shop .placard dd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -141,24 +111,12 @@
   gap: 2px 10px;
   text-align: end;
 }
-.placard .text-button {
+.shop .placard .text-button {
   padding-block: 0;
 }
-.placard > .text-button {
+.shop .placard > .text-button {
   margin-block-start: 8px;
 }
-.chips {
-  display: inline-flex;
-}
-.chips i {
-  width: 16px;
-  height: 16px;
-  border: 1px solid rgb(var(--drop) / 0.35);
-}
-.chips i + i {
-  border-inline-start: 0;
-}
-
 .shelf {
   position: relative;
   z-index: 3;
@@ -183,9 +141,20 @@
     inset 0 0 0 1px rgb(20 21 58 / 0.18),
     0 7px 14px rgb(var(--drop) / 0.28);
 }
-.shelf-frame canvas {
+.shelf-frame :is(canvas, i) {
+  display: block;
   width: 100%;
   aspect-ratio: 3 / 2;
+}
+.shelf-frame i {
+  background-color: var(--line);
+  background-size: 800% 100%;
+}
+.shelf-frame canvas {
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  height: 100%;
 }
 .shelf-item:hover .shelf-frame {
   outline-width: 2px;
@@ -197,15 +166,6 @@
 }
 .shelf-item:has(:checked) .shelf-name {
   font-weight: 750;
-}
-
-/* A painted board runs along the foot of the wall. */
-.skirting {
-  position: relative;
-  z-index: 3;
-  height: clamp(20px, 3vw, 40px);
-  background: linear-gradient(to bottom, var(--board) 0 12%, var(--board-line) 12% 18%, var(--board) 18% 88%, var(--board-line) 88%);
-  box-shadow: 0 -2px 0 rgb(var(--drop) / 0.16);
 }
 
 /* Paint mixed from the picture */
@@ -226,18 +186,36 @@
   max-width: 36em;
 }
 .tones {
-  display: flex;
+  display: grid;
+  gap: 14px;
   width: 100%;
-  min-height: 74px;
+}
+.tones i {
+  display: block;
+  box-shadow: inset 0 0 0 1px rgb(var(--drop) / 0.14);
+}
+.tones-share {
+  display: flex;
+  height: 56px;
+}
+.tones ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 34px;
+  font-size: 18px;
+  line-height: 1.3;
 }
 .tones li {
-  flex: var(--part) 1 0;
-  min-width: 0;
-  padding: 10px 12px;
-  overflow: hidden;
-  font-size: 16px;
-  line-height: 1.3;
-  box-shadow: inset 0 0 0 1px rgb(var(--drop) / 0.12);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tones li i {
+  width: 18px;
+  height: 18px;
+}
+.tones strong {
+  font-weight: 750;
 }
 .strips {
   --shut: 11.4cqi;
@@ -337,40 +315,6 @@
 .dark .hide .quiet {
   color: #c9cbf0;
 }
-.segments {
-  display: flex;
-  border: 2px solid var(--ink);
-  background: var(--paper);
-}
-.segments label {
-  position: relative;
-  flex: 1;
-  display: grid;
-  cursor: pointer;
-}
-.segments label + label {
-  border-inline-start: 2px solid var(--ink);
-}
-.segments span {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
-  padding: 6px 18px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-align: center;
-}
-.segments label:hover span {
-  background: var(--field);
-}
-.segments :checked + span {
-  background: var(--ink);
-  color: var(--ground);
-}
-.segments :focus-visible + span {
-  outline: 3px solid var(--ink);
-  outline-offset: 4px;
-}
 .bench {
   padding: 14px;
   background: #ffffff;
@@ -437,11 +381,17 @@
   gap: 18px clamp(20px, 4vw, 60px);
   align-items: center;
 }
-.opened canvas {
+.opened-glass {
+  position: relative;
   grid-column: 1 / -1;
-  width: 100%;
-  min-height: 84px;
   background: #1b1f2d;
+}
+.opened-glass .first {
+  image-rendering: pixelated;
+  object-fit: fill;
+}
+.opened canvas {
+  width: 100%;
   image-rendering: pixelated;
 }
 .opened-count {
@@ -462,10 +412,12 @@
 
 /* One picture, six sizes */
 .proofs {
+  --focus: #f4f4ff;
+  --mark: #f4f4ff;
+  --on-mark: #14153a;
   padding: clamp(56px, 7vw, 112px) var(--side) clamp(64px, 8vw, 128px);
   background: #14153a;
   color: #f4f4ff;
-  --focus: #f4f4ff;
 }
 .dark .proofs {
   background: #0c0d26;
@@ -493,16 +445,22 @@
 .proof {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8px 14px;
+  gap: 8px;
   align-content: start;
+  justify-items: start;
   font-size: 15px;
   line-height: 1.3;
   cursor: pointer;
 }
+.proof-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  justify-content: space-between;
+  width: calc(var(--w) * var(--unit));
+}
 .proof-picture {
   position: relative;
-  grid-column: 1 / -1;
   width: calc(var(--w) * var(--unit));
 }
 .proof-picture canvas {
@@ -511,6 +469,7 @@
   background: rgb(142 155 255 / 0.18);
 }
 .proof-size {
+  white-space: nowrap;
   font-size: 16px;
   color: #b9bce4;
 }
@@ -532,11 +491,6 @@
 .proof[data-size="story"] {
   grid-row: 1 / span 4;
 }
-.proof[data-size="og"] .proof-name,
-.proof[data-size="thumbnail"] .proof-name,
-.proof[data-size="banner"] .proof-name {
-  max-width: 16em;
-}
 .pencil {
   position: absolute;
   inset: -13px;
@@ -549,14 +503,14 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   pointer-events: none;
-}
-.pencil path {
-  stroke-dasharray: 1;
-  animation: pencil 0.25s ease-out;
+  animation: pencil 0.24s ease-out;
 }
 @keyframes pencil {
   from {
-    stroke-dashoffset: 1;
+    clip-path: inset(-12px 100% -12px -12px);
+  }
+  to {
+    clip-path: inset(-12px);
   }
 }
 .proof:has(:checked) .proof-name {
@@ -573,14 +527,6 @@
 .proofs-order {
   grid-column: 2 / span 2;
   grid-row: 3 / span 2;
-}
-.proofs .btn {
-  --text: #f4f4ff;
-  border-color: #f4f4ff;
-}
-.proofs .btn-main {
-  --fill: #f4f4ff;
-  --text: #14153a;
 }
 
 @media (max-width: 1080px) and (min-width: 761px) {
@@ -647,7 +593,7 @@
     margin-top: 14px;
     gap: 10px;
   }
-  .placard {
+  .shop .placard {
     order: 4;
     justify-self: stretch;
     max-width: none;
@@ -658,12 +604,10 @@
   .hide {
     grid-template-columns: minmax(0, 1fr);
   }
-  .tones {
-    flex-wrap: wrap;
-  }
-  .tones li {
-    flex: 1 0 30%;
-    padding: 8px 10px;
+  .tones ol {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 18px;
   }
   .strips {
     --shut: 58px;
@@ -697,9 +641,6 @@
   .opened {
     grid-template-columns: minmax(0, 1fr);
   }
-  .opened canvas {
-    min-height: 0;
-  }
   .opened .btn {
     justify-self: stretch;
   }
@@ -726,8 +667,6 @@
   .proof[data-size="thumbnail"],
   .proof[data-size="banner"] {
     grid-column: 1 / -1;
-    justify-content: start;
-    grid-template-columns: auto auto;
   }
   .proofs-order {
     grid-column: 1 / -1;

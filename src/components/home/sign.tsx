@@ -26,7 +26,7 @@ export function Sign({ children }: { children: string }) {
         if (width <= 760) {
           // Two lines on a phone. Step down until the longest word and the line count fit.
           style.whiteSpace = "normal";
-          for (let size = 14; size >= 7; size -= 0.5) {
+          for (let size = 18; size >= 7; size -= 0.25) {
             style.fontSize = `${size}vw`;
             const line = Number.parseFloat(getComputedStyle(sign).lineHeight);
             if (sign.scrollWidth <= sign.clientWidth && sign.clientHeight < line * 2.6) break;

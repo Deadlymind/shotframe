@@ -8,7 +8,7 @@ import { toast, useIntake } from "@/kit";
 import { giveToEditor } from "@/lib/handover";
 import { IMAGE_ACCEPT, useSample } from "@/lib/pictures";
 import { applyStyle, defaultLook, newId } from "@/lib/shot/defaults";
-import { loadImage, stemOf } from "@/lib/shot/image";
+import { loadImage, ownCopy, stemOf } from "@/lib/shot/image";
 import { wallPresets } from "@/lib/shot/presets";
 import type { Background, Look, Shot, ShotImage } from "@/lib/shot/types";
 import { useLocale } from "@/use-locale";
@@ -41,8 +41,9 @@ export function Home() {
 
   const take = async (file: File) => {
     try {
-      const { image: picture } = await loadImage(file, file.name);
-      setOwn({ image: picture, blob: file, name: stemOf(file.name) || "screenshot" });
+      const blob = await ownCopy(file);
+      const { image: picture } = await loadImage(blob, file.name);
+      setOwn({ image: picture, blob, name: stemOf(file.name) || "screenshot" });
       setAngle(0);
       window.scrollTo({ top: 0 });
     } catch (error) {

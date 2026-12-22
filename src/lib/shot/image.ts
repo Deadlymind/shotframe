@@ -77,6 +77,16 @@ export function isImageFile(file: File): boolean {
   return file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(file.name);
 }
 
+/**
+ * A copy of the picture that belongs to the app. A file from the disk can no longer be read once it has
+ * been moved or saved again, and undo may ask for it much later.
+ */
+export async function ownCopy(file: File): Promise<Blob> {
+  if (file.size > MAX_FILE_BYTES) throw new Error("That image is larger than 60 MB.");
+  const type = file.type || (/\.svg$/i.test(file.name) ? "image/svg+xml" : "");
+  return new Blob([await file.arrayBuffer()], { type });
+}
+
 /** The file name without its ending. */
 export const stemOf = (name: string): string => name.replace(/\.[a-z0-9]+$/i, "").trim();
 

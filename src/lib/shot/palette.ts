@@ -95,6 +95,20 @@ export function paletteOf(pixels: Uint8ClampedArray, limit = 6): Swatch[] {
 export type SuggestionId = "accent" | "dark" | "blend" | "contrast" | "dots";
 export type Suggestion = { id: SuggestionId; name: string; background: Partial<Background> & Pick<Background, "kind">; colors: string[] };
 
+const suggestionNames: Record<SuggestionId, string> = { accent: "Accent", dark: "Dark tone", blend: "Blend", contrast: "Opposite", dots: "Dotted" };
+
+/** The backdrop that is made from the colours of a suggestion. */
+export function suggestionOf(id: SuggestionId, colors: string[]): Suggestion {
+  const [first, second = first] = colors;
+  const background: Suggestion["background"] =
+    id === "blend"
+      ? { kind: "gradient", gradient: { stops: [first, second], angle: 160 } }
+      : id === "dots"
+        ? { kind: "pattern", pattern: { id: "dots", bg: first, fg: second, scale: 110 } }
+        : { kind: "solid", color: first };
+  return { id, name: suggestionNames[id], background, colors };
+}
+
 const hueGap = (a: number, b: number): number => {
   const gap = Math.abs(a - b) % 360;
   return gap > 180 ? 360 - gap : gap;
@@ -130,13 +144,7 @@ export function suggestBackdrops(palette: readonly Swatch[], edgeHex = "#ffffff"
   const pale = oklchToHex({ l: clear(0.93, edge), c: chroma(0.03), h: accent.h });
   const marks = mix(pale, oklchToHex({ l: 0.6, c: chroma(0.13), h: accent.h }), 0.7);
 
-  return [
-    { id: "accent", name: "Accent", background: { kind: "solid", color: light }, colors: [light] },
-    { id: "dark", name: "Dark tone", background: { kind: "solid", color: dark }, colors: [dark] },
-    { id: "blend", name: "Blend", background: { kind: "gradient", gradient: { stops: [from, to], angle: 160 } }, colors: [from, to] },
-    { id: "contrast", name: "Opposite", background: { kind: "solid", color: opposite }, colors: [opposite] },
-    { id: "dots", name: "Dotted", background: { kind: "pattern", pattern: { id: "dots", bg: pale, fg: marks, scale: 110 } }, colors: [pale, marks] },
-  ];
+  return [suggestionOf("accent", [light]), suggestionOf("dark", [dark]), suggestionOf("blend", [from, to]), suggestionOf("contrast", [opposite]), suggestionOf("dots", [pale, marks])];
 }
 
 /** Whether the document already has this backdrop. */

@@ -1,5 +1,7 @@
 "use client";
 import { type RefObject, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 
 const never = () => () => undefined;
 
@@ -48,7 +50,7 @@ export function useSize(ref: RefObject<Element | null>): Size {
   return size;
 }
 
-/** Turns true when the element comes near the window, and stays true. */
+/** Turns true when the element comes near the window, or earlier once the page has nothing better to do. */
 export function useSeen(ref: RefObject<Element | null>, margin = "400px"): boolean {
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -61,7 +63,16 @@ export function useSeen(ref: RefObject<Element | null>, margin = "400px"): boole
       { rootMargin: margin },
     );
     observer.observe(element);
-    return () => observer.disconnect();
+    let idle = 0;
+    const rest = setTimeout(() => {
+      if ("requestIdleCallback" in window) idle = window.requestIdleCallback(() => setSeen(true));
+      else setSeen(true);
+    }, 300);
+    return () => {
+      observer.disconnect();
+      clearTimeout(rest);
+      if (idle) window.cancelIdleCallback(idle);
+    };
   }, [ref, seen, margin]);
   return seen;
 }
@@ -88,4 +99,10 @@ export function useFonts(): number {
     () => loadedFonts,
     () => 0,
   );
+}
+
+/** Translates, and is another function after the language has changed, so that memos and effects notice. */
+export function useSay(): (text: string) => string {
+  const lang = useLocale();
+  return useCallback((text: string) => (lang === "en" ? text : t(text)), [lang]);
 }

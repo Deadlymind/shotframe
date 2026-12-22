@@ -2,13 +2,15 @@
 import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
 import { readKey, removeKey, toast } from "@/kit";
+import { DRAFT, DRAFT_PICTURES, noteDraft, type StoredBench } from "@/lib/draft";
+import { HANDOVER } from "@/lib/handover";
 import { clearUserPresets, loadUserPresets } from "@/lib/shot/presets";
 import { useLocale } from "@/use-locale";
 
 type Kept = { shots: number; looks: number };
 
-/** How the draft is stored by the kit; only the part that is counted here. */
-type StoredDraft = { value?: { shots?: unknown[] } };
+/** How the kit stores a draft. */
+type StoredDraft = { value?: Partial<StoredBench> };
 
 /** Says what this browser keeps, and deletes it on request. */
 export function SavedWork() {
@@ -17,7 +19,7 @@ export function SavedWork() {
 
   useEffect(() => {
     let active = true;
-    readKey<StoredDraft>("editor")
+    readKey<StoredDraft>(DRAFT)
       .catch(() => undefined)
       .then((draft) => {
         if (active) setKept({ shots: draft?.value?.shots?.length ?? 0, looks: loadUserPresets().length });
@@ -29,7 +31,8 @@ export function SavedWork() {
 
   const clearWork = async () => {
     try {
-      await Promise.all([removeKey("editor"), removeKey("handover")]);
+      await Promise.all([DRAFT, DRAFT_PICTURES, HANDOVER].map(removeKey));
+      noteDraft(false);
       setKept((now) => now && { ...now, shots: 0 });
       toast.success(t("Cleared the saved work"));
     } catch {

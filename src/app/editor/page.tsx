@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import { SiteHeader, SkipLink } from "@/components/site/site-header";
+import { Editor } from "@/components/editor/editor";
+import { SkipLink } from "@/components/site/site-header";
+import { KEPT } from "@/lib/draft";
+import "@/styles/editor.css";
 
 export const metadata: Metadata = {
   title: "Screenshot editor",
@@ -8,16 +11,15 @@ export const metadata: Metadata = {
   alternates: { canonical: "/editor/" },
 };
 
+/** Somebody who comes back finds the draft on the wall. The sample in the page would only flash up before it. */
+const lookForDraft = `try{if(localStorage.getItem("${KEPT}"))document.documentElement.dataset.kept=""}catch{}`;
+
 export default function EditorPage() {
   return (
     <>
+      <script dangerouslySetInnerHTML={{ __html: lookForDraft }} />
       <SkipLink />
-      <div className="notice">
-        <SiteHeader />
-        <main id="main">
-          <h1>Screenshot editor</h1>
-        </main>
-      </div>
+      <Editor />
     </>
   );
 }

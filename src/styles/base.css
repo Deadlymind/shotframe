@@ -22,6 +22,10 @@
   --board-line: #c5c8ea;
   --drop: 20 21 58;
 
+  /* Lines and buttons. A surface that is not the ground sets them again. */
+  --mark: var(--ink);
+  --on-mark: var(--ground);
+
   --side: clamp(16px, 3.4vw, 60px);
   --type: var(--font-mona), "Loadout Script", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 
@@ -185,14 +189,14 @@ a:hover {
 /* Buttons are cut at one corner in tangerine, like the sample a framer lays on a picture. */
 .btn {
   --fill: transparent;
-  --text: var(--ink);
+  --text: var(--mark);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   min-height: 48px;
   padding: 10px 22px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--mark);
   background: var(--fill);
   color: var(--text);
   font-weight: 650;
@@ -203,14 +207,14 @@ a:hover {
   transition: background-color 0.14s;
 }
 .btn:hover {
-  background-color: color-mix(in srgb, var(--ink) 9%, transparent);
+  background-color: color-mix(in srgb, var(--mark) 11%, transparent);
 }
 .btn svg {
   flex: none;
 }
 .btn-main {
-  --fill: var(--ink);
-  --text: var(--ground);
+  --fill: var(--mark);
+  --text: var(--on-mark);
   background:
     linear-gradient(135deg, var(--tangerine) 50%, transparent 50.5%) 0 0 / 15px 15px no-repeat,
     var(--fill);
@@ -233,22 +237,21 @@ a:hover {
 }
 .on-wall {
   --focus: var(--on-wall);
+  --mark: var(--on-wall);
+  --on-mark: var(--off-wall);
 }
-.on-wall .btn {
-  --text: var(--on-wall);
-  border-color: var(--on-wall);
-}
-.on-wall .btn:hover {
-  background-color: color-mix(in srgb, var(--on-wall) 12%, transparent);
-}
-.on-wall .btn-main {
-  --fill: var(--on-wall);
-  --text: var(--off-wall);
-}
-.on-wall .btn-main:hover {
-  background-color: var(--fill);
+.flyout,
+.placard {
+  --focus: var(--ink);
+  --mark: var(--ink);
+  --on-mark: var(--ground);
+  background: var(--paper);
+  color: var(--ink);
 }
 .text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 4px 0;
   border: 0;
   background: none;
@@ -260,6 +263,11 @@ a:hover {
 }
 .text-button:hover {
   text-decoration-thickness: 2px;
+}
+.text-button:disabled {
+  opacity: 0.55;
+  text-decoration: none;
+  cursor: not-allowed;
 }
 .icon-button {
   display: inline-grid;
@@ -348,8 +356,6 @@ a:hover {
   max-width: calc(100vw - 16px);
   overflow: auto;
   border: 2px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
   font-size: 15px;
   line-height: 1.4;
   box-shadow: 6px 6px 0 rgb(var(--drop) / 0.28);
@@ -377,6 +383,86 @@ a:hover {
 .choice:has(:focus-visible) {
   outline: 3px solid var(--ink);
   outline-offset: -3px;
+}
+
+/* A card glued to thick board. */
+.placard {
+  padding: 16px 18px;
+  box-shadow:
+    1px 1px 0 var(--line),
+    2px 2px 0 var(--line),
+    3px 3px 0 var(--line),
+    8px 12px 18px rgb(var(--drop) / 0.22);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.placard h2 {
+  font-size: 20px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.chips {
+  display: inline-flex;
+}
+.chips i {
+  width: 16px;
+  height: 16px;
+  border: 1px solid rgb(var(--drop) / 0.35);
+}
+.chips i + i {
+  border-inline-start: 0;
+}
+
+.segments {
+  display: flex;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+.segments label {
+  position: relative;
+  flex: 1;
+  display: grid;
+  cursor: pointer;
+}
+.segments label + label {
+  border-inline-start: 2px solid var(--ink);
+}
+.segments span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 6px 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+.segments label:hover span {
+  background: var(--field);
+}
+.segments :checked + span {
+  background: var(--ink);
+  color: var(--ground);
+}
+.segments :focus-visible + span {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+/* A painted board runs along the foot of the wall. */
+.skirting {
+  position: relative;
+  z-index: 3;
+  height: clamp(20px, 3vw, 40px);
+  background: linear-gradient(to bottom, var(--board) 0 12%, var(--board-line) 12% 18%, var(--board) 18% 88%, var(--board-line) 88%);
+  box-shadow: 0 -2px 0 rgb(var(--drop) / 0.16);
+}
+
+/* What the app has drawn earlier hangs there until this browser has drawn its own. */
+.first {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 @media (prefers-reduced-motion: reduce) {
