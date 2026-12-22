@@ -49,7 +49,9 @@ export type FromClassic<T> = {
 
 /**
  * What the classic design has saved, and this one does not know yet. `items` are its projects, palettes,
- * documents and so on, freshly read. `textOf` gives the text that changes when an item does.
+ * documents and so on, freshly read. `textOf` gives the text that changes when an item does. The classic design
+ * often writes a whole list anew when one item changes, with its fields in another order. So bring the items into
+ * this design's own shape first, or the old ones come a second time.
  */
 export function fromClassic<T>(name: string, items: readonly T[], textOf: (item: T) => string = (item) => JSON.stringify(item)): FromClassic<T> {
   const seen = seenOf(name);

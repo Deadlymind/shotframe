@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Mona_Sans } from "next/font/google";
 import { Shell } from "@/components/site/shell";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { siteConfig } from "@/lib/site";
 import { LanguageRuntime } from "./language";
@@ -36,9 +37,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning className={mona.variable}>
       <head>
-        <Arrive />
+        <DesignArrives here="new" />
       </head>
       <body>
+        <Arrive />
         <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>

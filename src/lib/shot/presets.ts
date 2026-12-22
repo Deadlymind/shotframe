@@ -240,13 +240,11 @@ const readLook = ({ id, name, style }: Stored, index: number): StylePreset => ({
 /** The visitor's own looks, together with what they have saved in the classic design since the last time. */
 export function loadUserPresets(): StylePreset[] {
   const own = storedLooks(STORAGE_KEY).slice(0, MOST_LOOKS).map(readLook);
-  const { news, taken } = fromClassic("looks", storedLooks(CLASSIC_KEY));
+  // Read into this design's shape first: the classic one writes its whole list anew with every save, in another order.
+  const { news, taken } = fromClassic("looks", storedLooks(CLASSIC_KEY).map(readLook));
   if (!news.length) return own;
   const known = new Set(own.map(({ id }) => id));
-  const arrived = news.slice(0, MOST_LOOKS - own.length).map((one, index) => {
-    const look = readLook(one, own.length + index);
-    return known.has(look.id) ? { ...look, id: newId() } : look;
-  });
+  const arrived = news.slice(0, MOST_LOOKS - own.length).map((look) => (known.has(look.id) ? { ...look, id: newId() } : look));
   const all = [...own, ...arrived];
   if (saveUserPresets(all)) taken();
   return all;
