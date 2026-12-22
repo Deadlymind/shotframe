@@ -1,9 +1,11 @@
 "use client";
+import { Menu } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LanguageMenu } from "@/app/language";
 import { LoadoutButton } from "@/kit";
 import { pages } from "@/lib/site";
+import { closeFlyout, Flyout } from "./flyout";
 import { ThemeButton } from "./theme-button";
 
 export function Brand() {
@@ -16,22 +18,28 @@ export function Brand() {
   );
 }
 
-/** The same row on every page: name, pages, language, theme, all apps. */
+/** The same row on every page: name, pages, language, theme, all apps. On a phone the pages fold into a menu. */
 export function SiteHeader() {
   const here = usePathname();
+  const links = (className?: string) => (
+    <nav aria-label="Main">
+      {pages.map(({ href, title }) => (
+        <Link key={href} href={href} className={className} aria-current={here === href ? "page" : undefined} onClick={(event) => closeFlyout(event.currentTarget)}>
+          {title}
+        </Link>
+      ))}
+    </nav>
+  );
   return (
     <header className="site-head">
       <Brand />
-      <nav aria-label="Main">
-        {pages.map(({ href, title }) => (
-          <Link key={href} href={href} aria-current={here === href ? "page" : undefined}>
-            {title}
-          </Link>
-        ))}
-      </nav>
+      {links()}
       <div className="site-tools">
         <LanguageMenu />
         <ThemeButton />
+        <Flyout className="icon-button pages-button" label="Menu" title="Menu" sheetClass="pages" button={<Menu size={22} aria-hidden="true" />}>
+          {links("choice")}
+        </Flyout>
         <LoadoutButton />
       </div>
     </header>

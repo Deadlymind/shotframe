@@ -106,7 +106,7 @@ export function ExportPanel({ exporter }: { exporter: Exporter }) {
             <ClipboardCopy size={20} aria-hidden="true" />
             <span>Copy image</span>
           </button>
-          <SendMenu like={like} make={files} className="btn" disabled={blocked} />
+          <SendMenu like={like} make={files} className="btn" iconSize={20} disabled={blocked} />
         </div>
         <p className="quiet">
           {fitting.length > 1 ? (

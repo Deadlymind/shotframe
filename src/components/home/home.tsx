@@ -48,11 +48,7 @@ export function Home() {
     setAngle(0);
     window.scrollTo({ top: 0 });
     const shrunk = arrived.filter(({ reduced }) => reduced).length;
-    const news = [
-      arrived.length > 1 && plural(arrived.length, "The first of {count} screenshots hangs here. All of them go to the editor with you.", "The first of {count} screenshots hangs here. All of them go to the editor with you."),
-      shrunk > 0 && plural(shrunk, "{count} picture was very large, so it was scaled down.", "{count} pictures were very large, so they were scaled down."),
-    ].filter(Boolean);
-    if (news.length) toast.info(news[0], { id: "hung", description: news[1] || undefined });
+    if (shrunk) toast.info(plural(shrunk, "{count} picture was very large, so it was scaled down.", "{count} pictures were very large, so they were scaled down."), { id: "shrunk" });
   };
   const intake = useIntake({
     accept: IMAGE_ACCEPT,

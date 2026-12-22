@@ -276,6 +276,8 @@ test("takes every screenshot dropped on the home page to the editor", async ({ p
   await intake(page).setInputFiles([shot("First.png", "#e8344a"), shot("Second.png", "#c2ffd9"), shot("Third.png", "#d9c2ff")]);
   await expect(page.getByText("The first of 3 screenshots hangs here. All of them go to the editor with you.")).toBeVisible();
   await expect.poll(async () => (await placeOf(page.locator(".hang canvas"), [232, 52, 74]))?.width ?? 0).toBeGreaterThan(0.4);
+  // The words beside the picture say it. Nothing hangs over the frames, which come next.
+  await expect(page.locator(".k-toast")).toHaveCount(0);
   const onward = page.getByRole("link", { name: "Open 3 screenshots in the editor" });
   await expect(onward).toHaveClass(/btn-main/);
   await settle(page, 300);

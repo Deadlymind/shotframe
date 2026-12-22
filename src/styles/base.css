@@ -372,15 +372,15 @@ a:hover {
 .choice:hover {
   background: var(--field);
 }
-.choice:has(:checked) {
+.choice:is(:has(:checked), [aria-current]) {
   background: var(--field);
   font-weight: 650;
   box-shadow: inset 4px 0 0 var(--tangerine);
 }
-[dir="rtl"] .choice:has(:checked) {
+[dir="rtl"] .choice:is(:has(:checked), [aria-current]) {
   box-shadow: inset -4px 0 0 var(--tangerine);
 }
-.choice:has(:focus-visible) {
+.choice:is(:has(:focus-visible), :focus-visible) {
   outline: 3px solid var(--ink);
   outline-offset: -3px;
 }

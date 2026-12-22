@@ -16,7 +16,7 @@ export const topics: Topic[] = [
       },
       {
         q: "How do I add a screenshot?",
-        a: "Press Ctrl+V (⌘V on a Mac) to paste one from the clipboard, drop image files anywhere on the editor, or choose Add screenshots. PNG, JPEG, WebP, GIF, BMP, AVIF and SVG files work. To swap a picture and keep everything drawn on it, use Replace instead.",
+        a: "Press Ctrl+V (⌘V on a Mac) to paste one from the clipboard, drop image files or a whole folder anywhere on the editor, or choose Add screenshots. PNG, JPEG, WebP, GIF, BMP, AVIF and SVG files work. To swap a picture and keep everything drawn on it, use Replace instead.",
       },
       {
         q: "Can I give many screenshots the same look?",

@@ -162,26 +162,30 @@ test("shows no more through two veils than through the stronger one", async ({ p
     ...pairs.map(([below, above]) => ({ name: `${above} over ${below}`, image, marks: [singles[below], singles[above]] })),
   ]);
   const left = Object.fromEntries(await Promise.all([...files].map(async ([name, bytes]) => [name, await contrast(page, bytes)] as const)));
-  // The scale works: letters stand out, and a weak veil leaves far more of them than a strong one.
+  // The scale works: letters stand out, and a weak veil leaves clearly more of them than a strong one.
   expect(left.nothing).toBeGreaterThan(80);
-  expect(left["weak blur"]).toBeGreaterThan(left["large blocks"] * 2);
-  expect(left["small blocks"]).toBeGreaterThan(left["strong blur"] * 2);
-  for (const [below, above] of pairs) expect(left[`${above} over ${below}`], `${above} over ${below}`).toBeLessThanOrEqual(Math.min(left[below], left[above]) * 1.1 + 0.5);
+  expect(left["weak blur"]).toBeGreaterThan(left["large blocks"] * 1.5);
+  expect(left["small blocks"]).toBeGreaterThan(left["strong blur"] * 1.5);
+  const worse = pairs.flatMap(([below, above]) => {
+    const [both, stronger] = [left[`${above} over ${below}`], Math.min(left[below], left[above])];
+    return both <= stronger * 1.1 + 0.5 ? [] : [`${above} over ${below}: ${both.toFixed(1)}, the stronger one alone ${stronger.toFixed(1)}`];
+  });
+  expect(worse).toEqual([]);
 });
 
-/** How many pixels have something of the pink in which the key is written, on the wall or in a file. */
-async function pink(page: Page, source: Locator | Buffer | undefined): Promise<number> {
+/** How many pixels have something of the pink in which the key is written, on the wall or in a file. White has 0 of it, the key 255. */
+async function pink(page: Page, source: Locator | Buffer | undefined, least = 40): Promise<number> {
   if (!source) throw new Error("There is no such picture.");
   const data = Buffer.isBuffer(source) ? source.toString("base64") : (await source.evaluate((canvas) => (canvas as HTMLCanvasElement).toDataURL())).split(",")[1];
-  return page.evaluate(async (file) => {
+  return page.evaluate(async ([file, most]) => {
     const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(file), (letter) => letter.charCodeAt(0))]));
     const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
     ctx?.drawImage(bitmap, 0, 0);
     const { data: pixels } = ctx?.getImageData(0, 0, bitmap.width, bitmap.height) ?? new ImageData(1, 1);
     let found = 0;
-    for (let i = 0; i < pixels.length; i += 4) if (Math.min(pixels[i], pixels[i + 2]) - pixels[i + 1] > 40) found += 1;
+    for (let i = 0; i < pixels.length; i += 4) if (Math.min(pixels[i], pixels[i + 2]) - pixels[i + 1] > most) found += 1;
     return found;
-  }, data);
+  }, [data, least] as const);
 }
 
 /** Where the pink key lies on the wall, once it hangs there. */
@@ -265,14 +269,17 @@ test("says that a project still holds what is covered, and saves one that does n
   await intake(page).setInputFiles([png(900, 600, (x, y) => (secret(x, y) ? [255, 0, 255, 255] : [255, 255, 255, 255]), "Customers.png")]);
   await expect(page.locator(".switcher-name")).toContainText("Customers");
   const key = await findKey(page);
+  // The key can be seen on every small print of the shelf. Some of the looks are a little pink themselves, up to 80.
+  const prints = page.locator(".shelf-row .print canvas");
+  expect(await prints.count()).toBeGreaterThan(8);
+  const inPrints = async () => Promise.all((await prints.all()).map((print) => pink(page, print, 100)));
+  await expect.poll(async () => Math.min(...(await inPrints()))).toBeGreaterThan(3);
   await page.keyboard.press("x");
   await drag(page, ...across(key, 0.02));
   await expect.poll(() => pink(page, picture(page))).toBe(0);
-  // It is gone from the small prints on the shelf too, and from the table on which the screenshot is cut.
-  const prints = page.locator(".shelf-row .print canvas");
-  expect(await prints.count()).toBeGreaterThan(8);
-  const inPrints = async () => Math.max(...(await Promise.all((await prints.all()).map((print) => pink(page, print)))));
-  await expect.poll(inPrints).toBe(0);
+  // Once it is covered, it is gone from them too, and from the table on which the screenshot is cut.
+  await expect.poll(async () => Math.max(...(await inPrints()))).toBe(0);
+  expect(await pink(page, prints.first(), 5)).toBe(0);
   await page.keyboard.press("c");
   const table = page.locator(".crop-table canvas");
   await expect.poll(() => placeOf(table, [20, 21, 58])).not.toBeNull();

@@ -1,3 +1,4 @@
+import { picture } from "../../kit/picture";
 import { draws } from "./canvas";
 import { MAX_EXPORT_PIXELS, MAX_EXPORT_SIDE } from "./defaults";
 import { computeLayout } from "./geometry";
@@ -25,8 +26,13 @@ export function exportTooLarge(doc: Doc, assets: Assets, scale: number): boolean
   return width * height > MAX_EXPORT_PIXELS || Math.max(width, height) > MAX_EXPORT_SIDE;
 }
 
+/** After a moment the kit packs a picture a second time, at once. With more pixels than this that takes too much memory. */
+const HANDY = 12_000_000;
+
+/** The canvas as a file, or null when the browser cannot pack it. */
 export function encode(canvas: HTMLCanvasElement, mime: string, quality?: number): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
+  if (canvas.width * canvas.height > HANDY) return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
+  return picture(canvas, mime, quality).catch(() => null);
 }
 
 export type ExportResult = { blob: Blob; width: number; height: number; format: ExportFormat };
@@ -50,7 +56,7 @@ export async function exportImage(doc: Doc, assets: Assets, options: ExportOptio
     format = "png";
     blob = await encode(canvas, "image/png");
   }
-  if (!blob) throw new Error("The browser could not encode the image.");
+  if (!blob) throw new Error(TOO_LARGE);
   const result = { blob, width: canvas.width, height: canvas.height, format };
   release(canvas);
   return result;

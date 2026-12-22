@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appOf, apps, besidesOf, groups, kindsOf, originOf, takersOf } from "./apps";
-import { readLetter, readTicket } from "./handoff";
 import { everyKey } from "./commands";
+import { readLetter, readTicket } from "./handoff";
 import { amend, back, begin, change, forward } from "./history";
 import { accepts } from "./intake";
 import { Keeper, type News, type Shelf } from "./keep";
@@ -80,8 +80,10 @@ describe("the list of shortcuts", () => {
       { id: "remove", title: "Delete the page", keys: "delete", run, when: false },
       { id: "delete", title: "Delete everything", keys: "mod+delete", run, when: false },
       { id: "find", title: "Find", keys: "f", run },
+      { id: "frame", title: "Move the frame", keys: "left" },
+      { id: "previous", title: "Previous shot", keys: "left", run, when: false },
     ]);
-    expect(list.map(({ title }) => title)).toEqual(["Pause", "Delete the mark", "Find"]);
+    expect(list.map(({ title }) => title)).toEqual(["Pause", "Delete the mark", "Find", "Move the frame", "Previous shot"]);
   });
 });
 
@@ -237,6 +239,20 @@ describe("work in progress", () => {
     stored.set("editor~other", { version: 1, at: Date.now() - 15 * 86_400_000, value: "long ago" });
     expect((await tab().keeper.open()).other).toBeUndefined();
     expect(stored.has("editor~other")).toBe(false);
+  });
+  it("of the other tab is offered on three visits, and only once more after a choice", async () => {
+    const { stored, tab, text } = twoTabs();
+    const visit = async () => (await tab().keeper.open()).other?.value;
+    stored.set("editor", { version: 1, at: Date.now(), value: "mine" });
+    stored.set("editor~other", { version: 1, at: Date.now() - 1000, value: "theirs" });
+    expect([await visit(), await visit(), await visit(), await visit()]).toEqual(["theirs", "theirs", "theirs", undefined]);
+    expect([text(), stored.has("editor~other")]).toEqual(["mine", false]);
+
+    stored.set("editor~other", { version: 1, at: Date.now() - 1000, value: "theirs" });
+    const { keeper } = tab();
+    const { other } = await keeper.open();
+    if (other) await keeper.swap(other);
+    expect([text(), await visit(), await visit()]).toEqual(["theirs", "mine", undefined]);
   });
   it("is not new just because the page built the same thing again", async () => {
     const { stored } = twoTabs();

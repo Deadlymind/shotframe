@@ -25,13 +25,13 @@ A framing shop for screenshots. Hang a plain screenshot on a painted wall, try f
 
 **Many at once**
 
-- Up to 60 screenshots share one look. Each keeps its own crop and marks, and all are saved as one ZIP.
+- Up to 60 screenshots, or a dropped folder of them, share one look. Each keeps its own crop and marks, and all are saved as one ZIP.
 - Tick several sizes (link preview, story, square post, thumbnail, banner and more) and export them together.
 - PNG, JPEG or WebP at 1x, 2x or 3x, or copied to the clipboard, or handed to another [Loadout](https://loadout.deadlymind.com) app.
 
 **Nothing gets lost**
 
-- The work is kept in the browser, and 120 steps can be undone. With two tabs open, neither writes over the other: the editor offers the other version on the next visit.
+- The work is kept in the browser, and 120 steps can be undone. With two tabs open, neither writes over the other: the editor offers the other version on the next visits.
 - A project file holds the screenshots, crops, marks and look, to go on elsewhere. It can also be saved without the hidden areas, to pass it on.
 - Every tool works with the mouse, with fingers and with the keyboard. Press `?` for the shortcuts and Ctrl+K for all commands.
 - 20 languages, light and dark, and it works offline once it has been opened.
@@ -48,7 +48,7 @@ Next.js 16 as a static export, React 19, TypeScript, Canvas 2D and plain CSS. Th
 - **Places are fractions.** Marks are stored relative to the screenshot. They stay in place when the canvas, the frame or the crop changes, and `remapAnnotations` moves them when a crop does.
 - **Tilt.** The flat card is warped through a small mesh of triangles. The inverse of the same matrix maps a pointer back to the screenshot, so marks can be drawn on a tilted picture.
 - **Colours.** `measurePalette` counts the colours of the screenshot in OKLab, and `suggestBackdrops` mixes five backdrops that keep enough contrast to it.
-- **Redaction.** `hiddenCopy` makes a copy of the screenshot in which the hidden pixels no longer exist, and everything else is drawn from that copy: the frame, the magnifier, the spotlight and the file. Covers go in first and last, and blur and pixelation are computed from the copy as it stands, so no order of marks can bring anything back.
+- **Redaction.** `hiddenCopy` makes a copy of the screenshot in which the hidden pixels no longer exist, and everything else is drawn from that copy: the frame, the magnifier, the spotlight, the small prints, the crop view and the file. Covers go in first and last, and blur and pixelation are computed from the copy as it stands, so no order of marks can bring anything back.
 - **ZIP and project files.** `zip.ts` reads and writes ZIP files without a dependency. A project is a ZIP with the original images and one JSON file, which is checked field by field when it is opened.
 - **The wall.** The workspace takes the average colour of the backdrop and picks ink or chalk for the text on it, whichever is easier to read.
 

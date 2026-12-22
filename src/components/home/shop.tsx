@@ -164,7 +164,13 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
         <Sign>Put a frame on it</Sign>
         <div className="shop-room">
           <div className="shop-words">
-            <p>Try on one of the eight frames, or drop your own screenshot on this wall. It stays on your device.</p>
+            <p aria-live="polite">
+              {own > 1 ? (
+                <span data-user-content="">{plural(own, "The first of {count} screenshots hangs here. All of them go to the editor with you.", "The first of {count} screenshots hangs here. All of them go to the editor with you.")}</span>
+              ) : (
+                "Try on one of the eight frames, or drop your own screenshot on this wall. It stays on your device."
+              )}
+            </p>
             {/* The loud one is the next step: first a picture of one's own, then the editor. */}
             <div className="shop-buttons">
               <button type="button" className={own ? "btn" : "btn btn-main"} onClick={onPick}>
@@ -233,7 +239,7 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
               <div>
                 <dt>Hangs</dt>
                 <dd>
-                  <span className="num" data-user-content="">
+                  <span className={look.layout.rotate ? "num" : undefined} data-user-content="">
                     {leaning(look.layout.rotate)}
                   </span>
                   {angle ? (

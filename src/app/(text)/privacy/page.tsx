@@ -21,7 +21,7 @@ const sections: { title: string; body: string[] }[] = [
     body: [
       "So that closing the tab loses nothing, your browser keeps the current work on this device: the screenshots you added, the look, the marks and the captions. It also keeps the looks you save, your language and your theme.",
       "Only this browser on this device can read it. It stays until you replace it, clear it here, or delete the site data in your browser settings.",
-      "If you work in two tabs, the version of the other tab is kept as well. The editor offers it the next time you open it.",
+      "If you work in two tabs, the version of the other tab is kept as well. The editor offers it when you open it, up to three times, and deletes it after that or after 14 days.",
     ],
   },
   {

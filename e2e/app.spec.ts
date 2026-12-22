@@ -666,6 +666,43 @@ test("has every section on a phone, within reach of the thumb", async ({ page })
   expect(problems).toEqual([]);
 });
 
+test("keeps the pages in one menu where the header has no room for them", async ({ page }) => {
+  const problems = watch(page);
+  const tools = page.locator(".site-tools > :visible");
+  const order = ["ld-lang", "theme-button", "pages-button", "k-loadout"];
+  for (const [width, height] of [[390, 844], [360, 640], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    expect(await tools.evaluateAll((all, known) => all.map(({ className }) => known.find((name) => className.includes(name)) ?? className), order)).toEqual(order);
+    expect(await overflow(page)).toEqual([]);
+    for (const box of await tools.evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect))) {
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.right).toBeLessThanOrEqual(width);
+    }
+  }
+  await page.setViewportSize(sizes.phone);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  const menu = page.getByRole("dialog", { name: "Menu" });
+  await expect(menu.getByRole("link")).toHaveText(["Editor", "FAQ", "Privacy"]);
+  await settle(page, 200);
+  await shoot(page, "shotframe-phone-menu");
+  await menu.getByRole("link", { name: "FAQ" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Frequently asked questions");
+  await expect(menu).toBeHidden();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await expect(menu.getByRole("link", { name: "FAQ" })).toHaveAttribute("aria-current", "page");
+  // Also in the editor on a phone held sideways, where the bar and the header share one row.
+  for (const width of [844, 667, 568]) {
+    await page.setViewportSize({ width, height: 340 });
+    await page.goto("/editor/");
+    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+    const boxes = await page.locator(".brand, .bar button:visible, .site-tools > :visible").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect).sort((a, b) => a.left - b.left));
+    for (const [i, box] of boxes.entries()) if (i) expect(box.left, `button ${i} at ${width}`).toBeGreaterThanOrEqual(boxes[i - 1].right - 1);
+    expect(boxes.at(-1)?.right).toBeLessThanOrEqual(width);
+  }
+  expect(problems).toEqual([]);
+});
+
 test("keeps the picture large on a phone held sideways", async ({ page }) => {
   const problems = watch(page);
   await page.setViewportSize({ width: 844, height: 390 });

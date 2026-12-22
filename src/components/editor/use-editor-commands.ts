@@ -54,7 +54,7 @@ export function useEditorCommands(exporter: Exporter, pick: () => void): void {
     { id: "duplicate", title: t("Duplicate the chosen mark"), group: work, keys: "mod+d", when: selected !== null, run: mark.duplicate },
     { id: "front", title: t("Bring to front"), group: work, when: selected !== null, run: () => mark.order("front") },
     { id: "back", title: t("Send to back"), group: work, when: selected !== null, run: () => mark.order("back") },
-    { id: "escape", title: t("Put it away"), group: work, keys: "escape", when: slip !== null || away, run: escape, onlyKeys: true, whileWriting: true },
+    { id: "escape", title: t("Close or deselect"), group: work, keys: "escape", when: slip !== null || away, run: escape, onlyKeys: true, whileWriting: true },
 
     // The first group on the rail works on the picture, the others draw on it.
     ...toolGroups.flatMap((tier, at) => {
