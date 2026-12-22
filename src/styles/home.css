@@ -620,7 +620,7 @@
   /* The frames stand above words that come before them in the page. Their row is there from the start, so nothing jumps when they arrive. */
   .shop-front {
     display: grid;
-    grid-template-rows: auto auto minmax(124px, auto) auto auto;
+    grid-template-rows: auto min(78vw, 42svh) minmax(124px, auto) auto auto;
     align-content: start;
   }
   .shop .sign {
