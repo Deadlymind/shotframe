@@ -159,7 +159,7 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
         <Sign>Put a frame on it</Sign>
         <div className="shop-room">
           <div className="shop-words">
-            <p>Try the eight frames below, or drop your own screenshot on this wall. It stays on your device.</p>
+            <p>Try on one of the eight frames, or drop your own screenshot on this wall. It stays on your device.</p>
             <div className="shop-buttons">
               <Link
                 className="btn btn-main"

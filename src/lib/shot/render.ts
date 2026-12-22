@@ -87,72 +87,80 @@ function renderCard(card: HTMLCanvasElement, doc: Doc, assets: Assets, layout: L
   });
 }
 
+/** How far a triangle reaches over its edges: more than half the diagonal of a pixel, so that one side covers every pixel on an edge fully. */
+const OVERLAP = 0.75;
+
 /**
  * Draws `src` through a projective map by splitting it into a grid of small triangles, each
  * drawn with the affine transform that matches its three corners. With enough cells the result
  * is indistinguishable from a true perspective transform.
  */
-function warpImage(
-  ctx: CanvasRenderingContext2D,
-  src: HTMLCanvasElement,
-  map: (x: number, y: number) => { x: number; y: number },
-  cells: number,
-): void {
-  const sw = src.width;
-  const sh = src.height;
-  const pts: { x: number; y: number }[] = [];
+function warpImage(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, map: (x: number, y: number) => Point, cells: number): void {
+  const cw = src.width / cells;
+  const ch = src.height / cells;
+  const corners: Point[][] = [];
   for (let j = 0; j <= cells; j++) {
-    for (let i = 0; i <= cells; i++) pts.push(map((i / cells) * sw, (j / cells) * sh));
+    corners.push([]);
+    for (let i = 0; i <= cells; i++) corners[j].push(map(i * cw, j * ch));
   }
-  const cw = sw / cells;
-  const ch = sh / cells;
-  const tri = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }) => {
-    const den = ax * (by - cy) + bx * (cy - ay) + cx * (ay - by);
-    if (Math.abs(den) < 1e-9) return;
-    const m11 = (a.x * (by - cy) + b.x * (cy - ay) + c.x * (ay - by)) / den;
-    const m12 = (a.x * (cx - bx) + b.x * (ax - cx) + c.x * (bx - ax)) / den;
-    const m13 = (a.x * (bx * cy - cx * by) + b.x * (cx * ay - ax * cy) + c.x * (ax * by - bx * ay)) / den;
-    const m21 = (a.y * (by - cy) + b.y * (cy - ay) + c.y * (ay - by)) / den;
-    const m22 = (a.y * (cx - bx) + b.y * (ax - cx) + c.y * (bx - ax)) / den;
-    const m23 = (a.y * (bx * cy - cx * by) + b.y * (cx * ay - ax * cy) + c.y * (ax * by - bx * ay)) / den;
-    // Grow the clip a little so neighbouring triangles overlap instead of leaving hairline seams.
-    const gx = (a.x + b.x + c.x) / 3;
-    const gy = (a.y + b.y + c.y) / 3;
-    const grow = (p: { x: number; y: number }) => {
-      const dx = p.x - gx;
-      const dy = p.y - gy;
-      const len = Math.hypot(dx, dy) || 1;
-      return { x: p.x + (dx / len) * 0.8, y: p.y + (dy / len) * 0.8 };
-    };
-    const ga = grow(a);
-    const gb = grow(b);
-    const gc = grow(c);
-    ctx.save();
+
+  const triangle = (a: Point, b: Point, c: Point, p: Point, q: Point, r: Point) => {
+    const den = a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y);
+    const m11 = (p.x * (b.y - c.y) + q.x * (c.y - a.y) + r.x * (a.y - b.y)) / den;
+    const m12 = (p.x * (c.x - b.x) + q.x * (a.x - c.x) + r.x * (b.x - a.x)) / den;
+    const m13 = p.x - m11 * a.x - m12 * a.y;
+    const m21 = (p.y * (b.y - c.y) + q.y * (c.y - a.y) + r.y * (a.y - b.y)) / den;
+    const m22 = (p.y * (c.x - b.x) + q.y * (a.x - c.x) + r.y * (b.x - a.x)) / den;
+    const m23 = p.y - m21 * a.x - m22 * a.y;
+    const det = m11 * m22 - m12 * m21;
+    // Seen exactly from the side there is nothing to draw.
+    if (!(Math.abs(det) > 1e-9)) return;
+
+    const turn = Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.save();
     ctx.beginPath();
-    ctx.moveTo(ga.x, ga.y);
-    ctx.lineTo(gb.x, gb.y);
-    ctx.lineTo(gc.x, gc.y);
+    for (const [from, to] of [
+      [p, q],
+      [q, r],
+      [r, p],
+    ]) {
+      const reach = (turn * OVERLAP) / (Math.hypot(to.x - from.x, to.y - from.y) || 1);
+      const ox = (to.y - from.y) * reach;
+      const oy = (from.x - to.x) * reach;
+      ctx.lineTo(from.x + ox, from.y + oy);
+      ctx.lineTo(to.x + ox, to.y + oy);
+    }
     ctx.closePath();
     ctx.clip();
+
+    // Take away what the neighbour drew under this side and add this side in its place, both through the same soft
+    // edge. Drawn over each other instead, a seam would show the backdrop or double what is half transparent.
+    const left = Math.min(p.x, q.x, r.x) - 2;
+    const top = Math.min(p.y, q.y, r.y) - 2;
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillRect(left, top, Math.max(p.x, q.x, r.x) + 2 - left, Math.max(p.y, q.y, r.y) + 2 - top);
+    ctx.globalCompositeOperation = "lighter";
     ctx.setTransform(m11, m21, m12, m22, m13, m23);
-    const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx)) - 2);
-    const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy)) - 2);
-    const x1 = Math.min(sw, Math.ceil(Math.max(ax, bx, cx)) + 2);
-    const y1 = Math.min(sh, Math.ceil(Math.max(ay, by, cy)) + 2);
+    const mx = (OVERLAP * Math.hypot(m22, m12)) / Math.abs(det) + 2;
+    const my = (OVERLAP * Math.hypot(m21, m11)) / Math.abs(det) + 2;
+    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x) - mx));
+    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y) - my));
+    const x1 = Math.min(src.width, Math.ceil(Math.max(a.x, b.x, c.x) + mx));
+    const y1 = Math.min(src.height, Math.ceil(Math.max(a.y, b.y, c.y) + my));
     ctx.drawImage(src, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
     ctx.restore();
   };
+
+  ctx.fillStyle = "#000000";
   for (let j = 0; j < cells; j++) {
     for (let i = 0; i < cells; i++) {
-      const p00 = pts[j * (cells + 1) + i];
-      const p10 = pts[j * (cells + 1) + i + 1];
-      const p01 = pts[(j + 1) * (cells + 1) + i];
-      const p11 = pts[(j + 1) * (cells + 1) + i + 1];
-      const x = i * cw;
-      const y = j * ch;
-      tri(x, y, x + cw, y, x, y + ch, p00, p10, p01);
-      tri(x + cw, y, x + cw, y + ch, x, y + ch, p10, p11, p01);
+      const nw = { x: i * cw, y: j * ch };
+      const ne = { x: nw.x + cw, y: nw.y };
+      const sw = { x: nw.x, y: nw.y + ch };
+      const se = { x: ne.x, y: sw.y };
+      triangle(nw, ne, sw, corners[j][i], corners[j][i + 1], corners[j + 1][i]);
+      triangle(ne, se, sw, corners[j][i + 1], corners[j + 1][i + 1], corners[j + 1][i]);
     }
   }
 }
@@ -230,7 +238,8 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
           const p = applyMat(M, (x - CARD_MARGIN) / rho, (y - CARD_MARGIN) / rho);
           return { x: p.x * sx, y: p.y * sy };
         },
-        28,
+        // Large files get smaller pieces, so that straight lines stay straight.
+        Math.round(clamp(Math.max(pw, ph) / 100, 28, 56)),
       );
     }
     pctx.setTransform(1, 0, 0, 1, 0, 0);

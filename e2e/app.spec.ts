@@ -183,6 +183,25 @@ test("draws marks with the mouse and really covers what is below", async ({ page
   expect(problems).toEqual([]);
 });
 
+test("tilts a picture without seams", async ({ page }) => {
+  await open(page);
+  await page.locator('input[type="file"][multiple]').setInputFiles([png(900, 600, () => [255, 255, 255, 255], "Blank page.png")]);
+  await expect(page.locator(".switcher-name")).toContainText("Blank page");
+  await item(page, "Sunset tilt").click();
+  await expect(section(page, "Position")).toContainText("Custom");
+  const bytes = await bytesOf(await exported(page));
+  // The middle of the file lies well inside the white picture, so nothing of the orange wall may shine through.
+  const darkest = await page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))]));
+    const w = Math.floor(bitmap.width * 0.4);
+    const h = Math.floor(bitmap.height * 0.4);
+    const ctx = new OffscreenCanvas(w, h).getContext("2d");
+    ctx?.drawImage(bitmap, -Math.floor(bitmap.width * 0.3), -Math.floor(bitmap.height * 0.3));
+    return (ctx?.getImageData(0, 0, w, h).data ?? new Uint8ClampedArray(1)).reduce((least, value) => Math.min(least, value), 255);
+  }, bytes.toString("base64"));
+  expect(darkest).toBeGreaterThanOrEqual(253);
+});
+
 test("crops, and trims a plain border by itself", async ({ page }) => {
   await open(page);
   const bordered = png(800, 600, (x, y) => (x >= 100 && x < 700 && y >= 60 && y < 540 ? [(x * 7) % 256, (y * 5) % 256, 120, 255] : [240, 240, 240, 255]), "With a border.png");
@@ -308,6 +327,7 @@ test("works from the first press of the Tab key to the file without a mouse", as
   await expect(section(page, "Position")).toContainText("Straight");
   await page.keyboard.press(".");
   await expect(page.getByRole("button", { name: "Back to work" })).toBeVisible();
+  await settle(page, 300);
   await shoot(page, "shotframe-away");
   await page.keyboard.press("Escape");
   await expect(board(page)).toBeVisible();

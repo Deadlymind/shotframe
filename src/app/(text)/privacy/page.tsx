@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { HungLetter } from "@/components/site/hung";
 import { SavedWork } from "@/components/site/saved-work";
 
 export const metadata: Metadata = {
@@ -52,7 +53,10 @@ const sections: { title: string; body: string[] }[] = [
 export default function PrivacyPage() {
   return (
     <>
-      <h1>Privacy policy</h1>
+      <div className="notice-head">
+        <h1>Privacy policy</h1>
+        <HungLetter />
+      </div>
       <div className="notice-body policy">
         <div className="policy-lead">
           <p>Your screenshots stay on your device. ShotFrame has no server that could see, store or share them.</p>

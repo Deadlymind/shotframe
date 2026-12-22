@@ -19,7 +19,7 @@ A framing shop for screenshots. Hang a plain screenshot on a painted wall, try f
 **Marks**
 
 - Arrows, rectangles, ellipses, labels, numbered steps, a highlighter, a spotlight that darkens the rest, and a magnifier that enlarges a detail.
-- Blur, pixelate or cover private parts. The exported file has new pixels there. The home page proves it: it writes a real PNG, opens it again and counts what is left of the letters.
+- Blur, pixelate or cover what is private. The exported file has new pixels there. The home page proves it: it writes a real PNG, opens it again and counts what is left of the letters.
 - Crop, and plain borders trimmed automatically. The rest is only put aside, and marks stay on their spot.
 
 **Many at once**

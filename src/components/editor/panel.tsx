@@ -1,12 +1,20 @@
 "use client";
 import { X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type WheelEvent } from "react";
+import { rtl } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
 import { sections } from "./sections";
 import { ShotsShelf } from "./sections-bench";
 import { CropSlip, MarkSlip, ToolSlip, useSlip } from "./slips";
 import { Toolbar } from "./toolbar";
+
+/** A wheel that only turns up and down moves a row sideways. */
+function roll({ deltaX, deltaY, deltaMode, shiftKey, ctrlKey }: WheelEvent, row: Element | null | undefined): void {
+  if (!row || deltaX || shiftKey || ctrlKey) return;
+  const by = deltaMode === 1 ? deltaY * 24 : deltaY;
+  row.scrollLeft += rtl() ? -by : by;
+}
 
 /** What stands on the skirting board: the things to choose from in the open section. */
 export function Shelf({ onAdd }: { onAdd: () => void }) {
@@ -30,7 +38,7 @@ export function Shelf({ onAdd }: { onAdd: () => void }) {
 
   if (!open) return null;
   return (
-    <div ref={shelf} className="shelf-row" role="region" aria-label={open.name} data-section={open.id}>
+    <div ref={shelf} className="shelf-row" role="region" aria-label={open.name} data-section={open.id} onWheel={(event) => roll(event, shelf.current)}>
       {open.Shelf ? <open.Shelf /> : <ShotsShelf onAdd={onAdd} />}
     </div>
   );
@@ -76,7 +84,7 @@ export function Board() {
   }, [section]);
 
   return (
-    <div ref={board} className="board">
+    <div ref={board} className="board" onWheel={(event) => roll(event, board.current?.firstElementChild)}>
       <Toolbar label="What to change" className="labels">
         {sections.map(({ id, name, now }) => (
           <button key={id} type="button" className="label pick" aria-expanded={section === id && !slip} data-picked={section === id ? "" : undefined} onClick={() => openSection(id)}>

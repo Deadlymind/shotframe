@@ -65,6 +65,7 @@
 }
 .site-foot strong {
   display: block;
+  margin-block-end: 6px;
   font-size: 24px;
   font-weight: 800;
   font-stretch: 125%;
@@ -87,10 +88,27 @@
   flex-direction: column;
   background: var(--wall);
 }
-.notice h1 {
+.notice-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 24px clamp(24px, 5vw, 80px);
+  align-items: end;
   padding: clamp(28px, 6vw, 84px) var(--side) clamp(24px, 3.4vw, 52px);
+}
+/* It hangs from a nail near the top of the wall, a little askew, and its lower corner reaches over the board. */
+.hung {
+  width: clamp(190px, 21vw, 330px);
+  margin-block: -60px -14px;
+  overflow: visible;
+  filter: drop-shadow(0 16px 18px rgb(var(--drop) / 0.3));
+  transform-origin: 50% 5%;
+}
+[dir="rtl"] .hung-question {
+  transform: translateX(262px) scaleX(-1);
+}
+.notice h1 {
   color: var(--on-wall);
-  font-size: clamp(38px, 7vw, 104px);
+  font-size: clamp(38px, 6.6vw, 96px);
   line-height: 0.96;
   letter-spacing: -0.035em;
 }
@@ -139,12 +157,13 @@
   display: block;
 }
 
-/* Questions */
 .notice-main {
   flex: 1;
   display: flex;
   flex-direction: column;
 }
+
+/* Questions */
 .faq {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2.1fr);
@@ -155,10 +174,38 @@
   position: sticky;
   top: 32px;
   display: grid;
-  gap: 22px;
+  gap: 24px;
   justify-items: start;
   font-size: 19px;
   line-height: 1.45;
+}
+.faq-side nav {
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  margin-block-start: -8px;
+}
+.faq-side nav a {
+  padding-block: 7px;
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.22em;
+}
+.faq-side p {
+  max-width: 24em;
+}
+.faq-topics {
+  display: grid;
+  gap: clamp(36px, 4vw, 60px);
+}
+.faq-topics section {
+  scroll-margin-block-start: 28px;
+}
+.faq-topics h2 {
+  margin-block-end: 18px;
+  font-size: clamp(24px, 2.2vw, 32px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
 }
 .faq-list {
   border-bottom: 2px solid var(--ink);
@@ -302,6 +349,25 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+/* These languages have words that are as wide as the wall. */
+.notice h1:is(:lang(de), :lang(ru), :lang(uk)) {
+  font-size: clamp(26px, 5vw, 78px);
+}
+@media (max-width: 720px) {
+  .notice-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hung {
+    display: none;
+  }
+  .notice h1:is(:lang(de), :lang(ru), :lang(uk)) {
+    font-size: 7.4vw;
+  }
+  .faq-side nav a {
+    padding-block: 10px;
+  }
 }
 
 @media (max-width: 860px) {
