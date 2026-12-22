@@ -631,6 +631,12 @@ test("has every section on a phone, within reach of the thumb", async ({ page })
   await expect(section(page, "Annotations")).toContainText("2 marks");
   await placard(page).getByRole("button", { name: "Delete", exact: true }).click();
   await expect(section(page, "Annotations")).toContainText("1 mark");
+  // The buttons that end a slip lie right on the tabs, however much stands above them.
+  await page.getByRole("button", { name: /^Crop/ }).click();
+  await settle(page, 200);
+  const [end, tabs] = [await middleOf(placard(page).locator(".slip-end")), await middleOf(page.locator(".board"))];
+  expect(Math.abs(end.y + end.height - tabs.y)).toBeLessThanOrEqual(2);
+  await placard(page).getByRole("button", { name: "Cancel" }).click();
   // The settings take the place of the shelf, and give it back.
   await section(page, "Backdrop").click();
   await small();
@@ -681,21 +687,27 @@ test("keeps the pages in one menu where the header has no room for them", async 
     }
   }
   await page.setViewportSize(sizes.phone);
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  const opener = page.getByRole("button", { name: "Menu", exact: true });
+  await opener.click();
   const menu = page.getByRole("dialog", { name: "Menu" });
   await expect(menu.getByRole("link")).toHaveText(["Editor", "FAQ", "Privacy"]);
   await settle(page, 200);
+  // It hangs below its button.
+  const [button, hung] = [await middleOf(opener), await middleOf(menu)];
+  expect(hung.y).toBeGreaterThanOrEqual(button.y + button.height);
+  expect(hung.x).toBeLessThanOrEqual(button.x);
+  expect(hung.x + hung.width).toBeGreaterThanOrEqual(button.x + button.width);
   await shoot(page, "shotframe-phone-menu");
   await menu.getByRole("link", { name: "FAQ" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Frequently asked questions");
   await expect(menu).toBeHidden();
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await opener.click();
   await expect(menu.getByRole("link", { name: "FAQ" })).toHaveAttribute("aria-current", "page");
   // Also in the editor on a phone held sideways, where the bar and the header share one row.
   for (const width of [844, 667, 568]) {
     await page.setViewportSize({ width, height: 340 });
     await page.goto("/editor/");
-    await expect(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+    await expect(opener).toBeVisible();
     const boxes = await page.locator(".brand, .bar button:visible, .site-tools > :visible").evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect).sort((a, b) => a.left - b.left));
     for (const [i, box] of boxes.entries()) if (i) expect(box.left, `button ${i} at ${width}`).toBeGreaterThanOrEqual(boxes[i - 1].right - 1);
     expect(boxes.at(-1)?.right).toBeLessThanOrEqual(width);

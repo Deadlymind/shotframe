@@ -27,10 +27,11 @@ export function Flyout({ label, button, className, sheetClass = "", title, child
     const { style } = element;
     style.top = `${top}px`;
     style.maxHeight = `${Math.max(200, height - top - 10)}px`;
-    // It hangs from the side of the button that is closer to the edge of the window.
-    const fromEnd = box.left + box.width / 2 > width / 2;
-    style.left = width < 520 ? "8px" : fromEnd ? "auto" : `${Math.max(8, box.left)}px`;
-    style.right = width < 520 ? "8px" : fromEnd ? `${Math.max(8, width - box.right)}px` : "auto";
+    // It hangs from the side of the button that is closer to the edge of the window. On a phone it may need all the width there is.
+    const fromRight = box.left + box.width / 2 > width / 2;
+    const edge = width < 520 ? 8 : Math.max(8, fromRight ? width - box.right : box.left);
+    style.left = fromRight ? "auto" : `${edge}px`;
+    style.right = fromRight ? `${edge}px` : "auto";
   };
 
   return (

@@ -10,7 +10,7 @@ import { letterPixels, survivors } from "@/lib/shot/evidence";
 import { exportImage } from "@/lib/shot/export";
 import { croppedImage } from "@/lib/shot/image";
 import { release } from "@/lib/shot/render";
-import { makeSample, sampleKeyArea } from "@/lib/shot/samples";
+import { CODE_LEFT, makeSample, SAMPLE_KEY, sampleKeyArea } from "@/lib/shot/samples";
 import type { Doc, Rect, RedactAnn, ShotImage } from "@/lib/shot/types";
 import { useLocale } from "@/use-locale";
 
@@ -26,15 +26,19 @@ const kinds: { id: Kind; name: string }[] = [
 /** A piece of the code sample with the key in it, and where the key is, in its pixels. */
 type Exhibit = { image: ShotImage; key: Rect; original: Uint8ClampedArray; letters: Uint32Array };
 
-function makeExhibit(lang: string, across: number): Exhibit | null {
+/** From above the first line that is shown to below the last, in pixels of the sample. The proportions stand in home.css too. */
+const LINES = { top: 100, height: 262 };
+
+function makeExhibit(lang: string, narrow: boolean): Exhibit | null {
   const whole = makeSample("code", lang, FINE);
   const key = sampleKeyArea();
-  const left = Math.max(372, key.x + key.w / 2 - across / 2);
-  const image = croppedImage(whole, { x: (left * FINE) / whole.width, y: (104 * FINE) / whole.height, w: (across * FINE) / whole.width, h: (264 * FINE) / whole.height });
+  // The lines from their start, or on a phone what stands around the key, from a whole letter on.
+  const [left, across] = narrow ? [key.x - (3 * key.w) / SAMPLE_KEY.length, 330] : [CODE_LEFT - 22, 620];
+  const image = croppedImage(whole, { x: (left * FINE) / whole.width, y: (LINES.top * FINE) / whole.height, w: (across * FINE) / whole.width, h: (LINES.height * FINE) / whole.height });
   release(whole.source);
   const original = image.source.getContext("2d", { willReadFrequently: true })?.getImageData(0, 0, image.width, image.height).data;
   if (!original) return null;
-  const area = { x: Math.round((key.x - left) * FINE), y: Math.round((key.y - 104) * FINE), w: Math.round(key.w * FINE), h: Math.round(key.h * FINE) };
+  const area = { x: Math.round((key.x - left) * FINE), y: Math.round((key.y - LINES.top) * FINE), w: Math.round(key.w * FINE), h: Math.round(key.h * FINE) };
   return { image, key: area, original, letters: letterPixels({ data: original, width: image.width }, area) };
 }
 
@@ -62,7 +66,7 @@ export function Redaction() {
   const section = useRef<HTMLElement>(null);
   const seen = useSeen(section, "600px");
   const narrow = useMedia("(max-width: 760px)");
-  const exhibit = useMemo(() => (seen ? makeExhibit(lang, narrow ? 330 : 620) : null), [seen, lang, narrow]);
+  const exhibit = useMemo(() => (seen ? makeExhibit(lang, narrow) : null), [seen, lang, narrow]);
   const [kind, setKind] = useState<Kind>("pixelate");
   const [moved, setMoved] = useState<{ for: Exhibit; box: Rect } | null>(null);
 

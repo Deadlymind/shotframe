@@ -287,7 +287,8 @@ function drawMobile(ctx: Ctx, lang: string): void {
 
 /** Looks like a key, opens nothing. */
 export const SAMPLE_KEY = "demo_key_7f3a91c2e84b40d6a5";
-const CODE_LEFT = 424;
+/** Where the lines of code begin. */
+export const CODE_LEFT = 424;
 const CODE_FONT = `400 17px ${MONO}`;
 
 /** Where the key stands in the sample "Code editor", in its pixels. */

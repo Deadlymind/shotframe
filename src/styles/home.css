@@ -346,7 +346,7 @@
 }
 .bench-picture {
   position: relative;
-  aspect-ratio: 620 / 264;
+  aspect-ratio: 620 / 262;
   background: #12141c;
 }
 .bench-picture canvas {
@@ -702,7 +702,7 @@
     margin-inline: -4px;
   }
   .bench-picture {
-    aspect-ratio: 330 / 264;
+    aspect-ratio: 330 / 262;
   }
   .opened {
     grid-template-columns: minmax(0, 1fr);

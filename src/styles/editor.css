@@ -1586,6 +1586,10 @@ body:has(.room) .k-shortcut-groups {
     overflow: hidden auto;
     scrollbar-width: thin;
   }
+  /* The buttons at the end of a slip lie right on the tabs. Nothing shows below them. */
+  .card-body:has(.slip-end) {
+    --foot: 0px;
+  }
   /* What can be done with a mark stands beside its name. */
   .mark-deeds {
     position: absolute;

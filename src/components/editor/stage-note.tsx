@@ -64,10 +64,11 @@ function Note({ look, width, height, room, children }: Props & { children: React
 export function StageNote(props: Props) {
   const { doc, layout, bench, assets } = useDesk();
   const smaller = doc.canvas.mode === "fit" && assets.image !== null && layout.s < 1;
+  const name = doc.canvas.mode === "preset" ? canvasName(doc.canvas) : "";
   return (
     <Note {...props}>
       <span>
-        {doc.canvas.mode === "preset" ? <bdi>{t(canvasName(doc.canvas))}</bdi> : null}{" "}
+        {name ? <bdi className={/^\d/.test(name) ? "num" : undefined}>{t(name)}</bdi> : null}{" "}
         <span className="num" dir="ltr">
           {layout.W} × {layout.H}
         </span>
