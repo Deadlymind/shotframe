@@ -438,7 +438,7 @@ a:hover {
   text-align: center;
   white-space: nowrap;
 }
-.segments label:hover span {
+.segments label:hover :not(:checked) + span {
   background: var(--field);
 }
 .segments :checked + span {
