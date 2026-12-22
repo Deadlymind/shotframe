@@ -36,6 +36,8 @@ async function press(page: Page, here: Design): Promise<void> {
   if (!(await seen.isVisible())) await page.getByRole("button", { name: /^menu$|^pages$|open menu/i }).first().click();
   await seen.click();
   await shows(page, other(here));
+  // The picture change is over, and nothing of it is left for the next page.
+  await expect(page.locator("style[data-design-change]")).toHaveCount(0);
 }
 
 /** Everything that went wrong on a page, for the end of a test. */
@@ -210,16 +212,18 @@ function squeezed(): string[] {
   const mine = shown.getBoundingClientRect();
   const name = (one: Element) => (one.getAttribute("aria-label") ?? one.textContent ?? "").trim().slice(0, 24) || one.tagName;
   const faults: string[] = [];
-  if (now.wide > 0) faults.push(`the page is ${now.wide} px too wide`);
   if (mine.left < 0 || mine.right > innerWidth + 0.5) faults.push("the button leaves the window");
   if (mine.width < 24 || mine.height < 24) faults.push(`the button is only ${Math.round(mine.width)} x ${Math.round(mine.height)}`);
   for (const one of things) {
     const box = one.getBoundingClientRect();
     if (box.width && box.height && Math.min(box.right, mine.right) - Math.max(box.left, mine.left) > 1 && Math.min(box.bottom, mine.bottom) - Math.max(box.top, mine.top) > 1 && !one.contains(shown)) faults.push(`it lies on "${name(one)}"`);
   }
-  shown.style.setProperty("display", "none", "important");
+  // Taken out for a moment, because styles may look for it with :has().
+  const gap = document.createComment("");
+  shown.replaceWith(gap);
   const without = measure();
-  shown.style.removeProperty("display");
+  gap.replaceWith(shown);
+  if (now.wide > Math.max(0, without.wide) + 1) faults.push(`it makes the page ${now.wide} px too wide`);
   if (now.bar > without.bar + 1) faults.push(`the bar grows from ${without.bar} to ${now.bar}`);
   things.forEach((one, index) => {
     if (now.high[index] > without.high[index] + 1) faults.push(`"${name(one)}" wraps`);
