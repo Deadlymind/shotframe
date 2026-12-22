@@ -60,6 +60,11 @@ jobs:
           mv classic/out site
           mv new/out site/_new
 
+      # For the pictures and widths in Japanese, Korean and Chinese, which this machine cannot draw by itself.
+      - name: Fonts for the tests
+        if: github.ref != 'refs/heads/main'
+        run: for try in 1 2; do timeout 90 sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk > /dev/null && break; done || true
+
       - name: Try both designs behind the web server they will live on
         working-directory: new/e2e/both
         env:

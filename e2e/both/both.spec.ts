@@ -232,6 +232,10 @@ async function visit(browser: Browser, design: Design, route: string): Promise<P
   await shows(page, design);
   return page;
 }
+/** The heights of the buttons with words in the header. */
+const heights = () =>
+  [...document.querySelectorAll<HTMLElement>("header a, header button")].filter((one) => one.getClientRects().length && !one.getAttribute("aria-label") && !one.closest("nav, .ld-lang")).map((one) => Math.round(one.getBoundingClientRect().height));
+
 async function speak(page: Page, language: string): Promise<void> {
   await page.evaluate((lang) => window.dispatchEvent(new CustomEvent("loadout-select", { detail: lang })), language);
   await expect(page.locator("html")).toHaveAttribute("lang", language);
@@ -244,9 +248,15 @@ for (const design of ["classic", "new"] as const)
       test.setTimeout(240_000);
       const page = await visit(browser, design, route);
       const faults: string[] = [];
+      let english: number[] = [];
       for (const language of languages) {
         await page.setViewportSize({ width: 1440, height: 800 });
         await speak(page, language);
+        const high = await page.evaluate(heights);
+        if (language === "en") english = high;
+        english.forEach((one, index) => {
+          if (high[index] < one - 2) faults.push(`${language}: a button in the header is ${high[index]} high, in English ${one}`);
+        });
         for (const width of widths) {
           await page.setViewportSize({ width, height: 800 });
           await page.waitForTimeout(40);
