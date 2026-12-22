@@ -31,7 +31,7 @@ A framing shop for screenshots. Hang a plain screenshot on a painted wall, try f
 
 **Nothing gets lost**
 
-- The work is kept in the browser, and 120 steps can be undone.
+- The work is kept in the browser, and 120 steps can be undone. With two tabs open, neither writes over the other: the editor offers the other version on the next visit.
 - A project file holds the screenshots, crops, marks and look, to go on elsewhere.
 - Every tool works with the mouse, with fingers and with the keyboard. Press `?` for the shortcuts and Ctrl+K for all commands.
 - 20 languages, light and dark, and it works offline once it has been opened.
@@ -62,7 +62,7 @@ src/
     site/              Header, footer, sheets, saved work
   lib/
     bench.ts           The screenshots on the bench and what undo reaches
-    draft.ts           What is kept between visits
+    draft.ts, kept.ts  What is kept between visits, also with two tabs open
     shot/              The engine: types, layout, frames, backdrops, marks,
                        redaction, palette, crop, export, ZIP, projects
   kit/                 Parts shared by all Loadout apps

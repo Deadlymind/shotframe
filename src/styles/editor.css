@@ -30,10 +30,6 @@ body:has(.room) .k-toasts {
   top: 8px;
   bottom: auto;
 }
-/* This page never scrolls, so a sheet in front of it needs no gutter. */
-:root:has(.room .wall) {
-  scrollbar-gutter: auto;
-}
 .flips:dir(rtl) {
   transform: scaleX(-1);
 }

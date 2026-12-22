@@ -1,9 +1,11 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readKey, toast, type ToastOptions, useDraft, useHistory, writeKey } from "@/kit";
+import { toast, type ToastOptions, useDraft, useHistory } from "@/kit";
 import { type Bench, FIRST, freshBench, shotOf, whereToLook } from "@/lib/bench";
-import { DRAFT, DRAFT_PICTURES, noteDraft, packBench, picturesOf, type StoredBench, type StoredPictures, unpackBench } from "@/lib/draft";
+import { DRAFT, listOf, noteDraft, packBench, picturesOf, type StoredBench, type StoredPictures, unpackBench } from "@/lib/draft";
 import { takeHandover } from "@/lib/handover";
+import { useReturns } from "@/lib/hooks";
+import { readPictures, storePictures } from "@/lib/kept";
 import { isSampleId } from "@/lib/shot/samples";
 import type { Project, Shot } from "@/lib/shot/types";
 
@@ -42,13 +44,13 @@ export type BenchState = {
 };
 
 const benchOf = ({ look, backdrop, shots }: Project): Bench => ({ look, backdrop, shots });
-const listOf = (pictures: StoredPictures) => Object.keys(pictures).join(" ");
+/** Without its pictures nothing can be shown, so null then. */
+const wholeOf = async (stored: StoredBench): Promise<Project | null> => unpackBench(stored, await readPictures().catch((): StoredPictures => ({})));
 
 /** What this visit starts with: the draft of last time, and what the home page or a link asks for. */
 async function whatWasHere(found: StoredBench | null): Promise<{ last: Project | null; next: Project | null; keep: boolean }> {
   const handed = await takeHandover();
-  const pictures = found ? await readKey<StoredPictures>(DRAFT_PICTURES).catch(() => undefined) : undefined;
-  const last = found && unpackBench(found, pictures ?? {});
+  const last = found && (await wholeOf(found));
   const address = new URL(location.href);
   const sample = address.searchParams.get("sample");
   if (sample !== null) {
@@ -116,20 +118,38 @@ export function useBench(): BenchState {
   const [gate] = useState(makeGate);
   const worth = opened && (restored || canUndo || canRedo);
   const stored = useMemo(() => (worth ? packBench(value, current) : null), [worth, value, current]);
-  const draft = useDraft<StoredBench>(DRAFT, stored, setFound);
+  const turnTo = useCallback(
+    async (version: StoredBench) => {
+      const project = await wholeOf(version);
+      if (project) exchange(project);
+      else toast.error("That version is no longer in this browser.");
+    },
+    [exchange],
+  );
+  // First comes the work of last time. After that only what the visitor asks for: the version of another tab.
+  const draft = useDraft<StoredBench>(DRAFT, stored, opened ? (version) => void turnTo(version) : setFound);
+  const { savedAt } = draft;
 
-  const written = useRef("");
+  // Again after each save, because another tab may have cleared everything.
   useEffect(() => {
     if (opened) noteDraft(worth);
-  }, [opened, worth]);
+  }, [opened, worth, savedAt]);
+  // The pictures go into the store as soon as one is new. After each save they are looked at once more: only then is it
+  // certain which of them are still needed. And whenever the visitor comes back here, because the other tab may have
+  // thrown out one of ours, and this one may be closed right after the next change.
+  const returns = useReturns();
+  const looked = useRef("");
   useEffect(() => {
     if (!worth) return;
     const pictures = picturesOf(value);
-    const list = listOf(pictures);
-    if (list === written.current) return;
-    written.current = list;
-    writeKey(DRAFT_PICTURES, pictures).catch(() => setFull(true));
-  }, [worth, value]);
+    const now = `${returns} ${savedAt} ${listOf(pictures)}`;
+    if (now === looked.current) return;
+    looked.current = now;
+    storePictures(pictures).then(
+      () => setFull(false),
+      () => setFull(true),
+    );
+  }, [worth, value, savedAt, returns]);
 
   useEffect(() => {
     if (!draft.ready || opened) return;
@@ -142,7 +162,6 @@ export function useBench(): BenchState {
         setCurrent(start.current);
         setRestored(keep);
       }
-      if (last) written.current = listOf(picturesOf(last));
       if (last && next) {
         set(benchOf(next));
         setCurrent(next.current);
@@ -172,7 +191,7 @@ export function useBench(): BenchState {
     shot: shotOf(bench, current),
     opened,
     whenOpened: gate.promise,
-    savedAt: draft.savedAt,
+    savedAt,
     refused,
     edit,
     preview: (change) => setLive(change(value)),

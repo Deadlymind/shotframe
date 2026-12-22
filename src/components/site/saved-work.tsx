@@ -1,16 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { plural, t } from "@/i18n";
-import { readKey, removeKey, toast } from "@/kit";
-import { DRAFT, DRAFT_PICTURES, noteDraft, type StoredBench } from "@/lib/draft";
-import { HANDOVER } from "@/lib/handover";
+import { toast } from "@/kit";
+import { clearWork, countWork } from "@/lib/kept";
 import { clearUserPresets, loadUserPresets } from "@/lib/shot/presets";
 import { useLocale } from "@/use-locale";
 
-type Kept = { shots: number; looks: number };
-
-/** How the kit stores a draft. */
-type StoredDraft = { value?: Partial<StoredBench> };
+type Kept = { shots: number; other: boolean; looks: number };
 
 /** Says what this browser keeps, and deletes it on request. */
 export function SavedWork() {
@@ -19,21 +15,20 @@ export function SavedWork() {
 
   useEffect(() => {
     let active = true;
-    readKey<StoredDraft>(DRAFT)
-      .catch(() => undefined)
-      .then((draft) => {
-        if (active) setKept({ shots: draft?.value?.shots?.length ?? 0, looks: loadUserPresets().length });
+    countWork()
+      .catch(() => ({ shots: 0, other: false }))
+      .then((work) => {
+        if (active) setKept({ ...work, looks: loadUserPresets().length });
       });
     return () => {
       active = false;
     };
   }, []);
 
-  const clearWork = async () => {
+  const clear = async () => {
     try {
-      await Promise.all([DRAFT, DRAFT_PICTURES, HANDOVER].map(removeKey));
-      noteDraft(false);
-      setKept((now) => now && { ...now, shots: 0 });
+      await clearWork();
+      setKept((now) => now && { ...now, shots: 0, other: false });
       toast.success(t("Cleared the saved work"));
     } catch {
       toast.error(t("This browser did not let the page delete it. Clear the site data in your browser settings."));
@@ -45,7 +40,13 @@ export function SavedWork() {
     toast.success(t("Deleted your own looks"));
   };
 
-  const parts = kept && [kept.shots ? plural(kept.shots, "{count} screenshot with its look and marks", "{count} screenshots with their look and marks") : "", kept.looks ? plural(kept.looks, "{count} look of your own", "{count} looks of your own") : ""].filter(Boolean);
+  const parts =
+    kept &&
+    [
+      kept.shots ? plural(kept.shots, "{count} screenshot with its look and marks", "{count} screenshots with their look and marks") : "",
+      kept.other ? t("Another version, from a second tab") : "",
+      kept.looks ? plural(kept.looks, "{count} look of your own", "{count} looks of your own") : "",
+    ].filter(Boolean);
   return (
     <section className="saved-work" aria-labelledby="saved-title">
       <h2 id="saved-title">Saved in this browser</h2>
@@ -61,7 +62,7 @@ export function SavedWork() {
         <p className="quiet">No work and no looks of your own.</p>
       )}
       <div className="saved-work-buttons">
-        <button type="button" className="btn" disabled={!kept?.shots} onClick={() => void clearWork()}>
+        <button type="button" className="btn" disabled={!kept?.shots && !kept?.other} onClick={() => void clear()}>
           Clear saved work
         </button>
         {kept?.looks ? (

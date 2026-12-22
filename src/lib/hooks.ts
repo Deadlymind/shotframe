@@ -32,6 +32,21 @@ export function useMedia(query: string): boolean {
 
 export const calm = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Changes whenever the visitor comes back to this tab or leaves it for another one. */
+export function useReturns(): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const turn = () => setCount((before) => before + 1);
+    window.addEventListener("focus", turn);
+    document.addEventListener("visibilitychange", turn);
+    return () => {
+      window.removeEventListener("focus", turn);
+      document.removeEventListener("visibilitychange", turn);
+    };
+  }, []);
+  return count;
+}
+
 export type Size = { w: number; h: number };
 
 /** The size of an element in CSS pixels, kept up to date. Zero until it has been measured. */

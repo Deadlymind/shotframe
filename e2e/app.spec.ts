@@ -187,6 +187,103 @@ test("finds the draft again after a reload", async ({ page }) => {
   await expect(page.locator(".switcher-name")).toContainText("Dashboard");
 });
 
+/** What lies in the store of this browser: the names of all entries, the number of pictures, and the time of the draft. */
+async function stored(page: Page): Promise<{ names: string[]; pictures: number; at: number }> {
+  return page.evaluate(
+    () =>
+      new Promise((done, fail) => {
+        const opening = indexedDB.open("loadout");
+        opening.onerror = () => fail(opening.error);
+        opening.onsuccess = () => {
+          const db = opening.result;
+          const store = db.transaction("drafts").objectStore("drafts");
+          const [names, pictures, draft] = [store.getAllKeys(), store.get("editor-pictures"), store.get("editor")];
+          store.transaction.oncomplete = () => {
+            db.close();
+            done({ names: names.result.map(String), pictures: Object.keys(pictures.result ?? {}).length, at: draft.result?.at ?? 0 });
+          };
+        };
+      }),
+  );
+}
+
+test("keeps the work of two tabs apart, hands both back and clears both", async ({ page, context }) => {
+  const problems = [watch(page)];
+  const title = (where: Page) => expect(where.locator(".switcher-name"));
+  const middleIs = (where: Page, color: string) => expect.poll(async () => near(await colorAt(picture(where), 0.5, 0.5), color, 2)).toBe(true);
+  const saved = (where: Page, since: number) => expect.poll(async () => (await stored(where)).at).toBeGreaterThan(since);
+  const pictures = (where: Page, count: number) => expect.poll(async () => (await stored(where)).pictures).toBe(count);
+
+  await open(page);
+  let since = Date.now();
+  await handOver(page.locator('input[type="file"][multiple]'), "Morning.svg", "#e8344a");
+  await middleIs(page, "#e8344a");
+  await saved(page, since);
+
+  // The second tab starts from there and replaces the screenshot. Changes in its first second count as its own doing.
+  const second = await context.newPage();
+  problems.push(watch(second));
+  await open(second);
+  await title(second).toContainText("Morning");
+  await second.waitForTimeout(1100);
+  since = Date.now();
+  await section(second, "Screenshots").click();
+  await handOver(placard(second).locator('input[type="file"]'), "Evening.svg", "#1f4d3a");
+  await middleIs(second, "#1f4d3a");
+  await saved(second, since);
+  await pictures(second, 1);
+  await second.close();
+
+  // Back in the first one: a last change, and it is closed at once. A test browser does not notice the return by itself.
+  await title(page).toContainText("Morning");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await pictures(page, 2);
+  await section(page, "Look").click();
+  await item(page, "Poster").click();
+  await expect(section(page, "Look")).toContainText("Poster");
+  await page.reload();
+  await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
+  await title(page).toContainText("Morning");
+  await expect(section(page, "Look")).toContainText("Poster");
+  await middleIs(page, "#e8344a");
+
+  // The next visit offers the other version, and then the way back.
+  const offer = page.locator(".k-toast", { hasText: "other" });
+  await expect(offer).toBeVisible();
+  await settle(page, 200);
+  await shoot(page, "shotframe-two-tabs");
+  await offer.getByRole("button", { name: "Show the other one" }).click();
+  await title(page).toContainText("Evening");
+  await middleIs(page, "#1f4d3a");
+  await page.waitForTimeout(1200);
+  await offer.getByRole("button", { name: "Switch back" }).click();
+  await title(page).toContainText("Morning");
+  await expect(section(page, "Look")).toContainText("Poster");
+  await middleIs(page, "#e8344a");
+  await page.waitForTimeout(1200);
+
+  // Another tab clears both, while the editor is still open here.
+  const policy = await context.newPage();
+  problems.push(watch(policy));
+  await policy.goto("/privacy/");
+  await expect(policy.getByText("1 screenshot with its look and marks")).toBeVisible();
+  await expect(policy.getByText("Another version, from a second tab")).toBeVisible();
+  await policy.getByRole("button", { name: "Clear saved work" }).click();
+  await expect(policy.getByText("No work and no looks of your own.")).toBeVisible();
+  expect((await stored(policy)).names).toEqual([]);
+  await policy.close();
+
+  // Whoever goes on working is kept again, together with the picture.
+  await item(page, "Bottle green").click();
+  await pictures(page, 1);
+  await page.reload();
+  await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
+  await title(page).toContainText("Morning");
+  await expect(section(page, "Look")).toContainText("Bottle green");
+  await middleIs(page, "#e8344a");
+  expect(problems.flat()).toEqual([]);
+});
+
 test("draws marks with the mouse and really covers what is below", async ({ page }) => {
   const problems = watch(page);
   await open(page, "/editor/?sample=code");

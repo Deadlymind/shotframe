@@ -5,7 +5,7 @@ import { closeFlyout } from "@/components/site/flyout";
 import { locale, plural, t } from "@/i18n";
 import { SendMenu } from "@/kit";
 import { AS_SET, formats, scales, sizesToPick } from "@/lib/export-options";
-import { useMedia, useMounted } from "@/lib/hooks";
+import { useMedia } from "@/lib/hooks";
 import { formatInfo } from "@/lib/shot/export";
 import { useLocale } from "@/use-locale";
 import { Range, Segments } from "./controls";
@@ -22,8 +22,6 @@ export function ExportPanel({ exporter }: { exporter: Exporter }) {
   const { bench, look, layout } = useDesk();
   const { options, setOptions, sizes, toggleSize, all, setAll, count, size, tooLarge, ready, running, start, copyImage, files, like } = exporter;
   const title = useId();
-  // The list of apps depends on which one this is, and the server does not know that while it draws.
-  const awake = useMounted();
   const clear = look.background.kind === "transparent";
   const blocked = !ready || running !== null;
   // On a phone the format would be far below eleven sizes, so they fold away and say what is ticked.
@@ -106,7 +104,7 @@ export function ExportPanel({ exporter }: { exporter: Exporter }) {
             <ClipboardCopy size={20} aria-hidden="true" />
             <span>Copy image</span>
           </button>
-          {awake ? <SendMenu like={like} make={files} className="btn" disabled={blocked || (tooLarge && count === 1)} /> : null}
+          <SendMenu like={like} make={files} className="btn" disabled={blocked || (tooLarge && count === 1)} />
         </div>
         <p className="quiet">Copy always places a PNG on the clipboard, at the chosen scale.</p>
       </div>

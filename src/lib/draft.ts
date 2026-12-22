@@ -36,12 +36,18 @@ export function keyOf(blob: Blob): string {
   return key;
 }
 
-export function picturesOf({ backdrop, shots }: Bench): StoredPictures {
+/** All pictures that these need, each of them once. */
+export function picturesOf(...benches: (Bench | null)[]): StoredPictures {
   const pictures: StoredPictures = {};
-  for (const shot of shots) if (shot.source.kind === "file") pictures[keyOf(shot.source.blob)] = shot.source.blob;
-  if (backdrop) pictures[keyOf(backdrop.blob)] = backdrop.blob;
+  for (const bench of benches) {
+    for (const { source } of bench?.shots ?? []) if (source.kind === "file") pictures[keyOf(source.blob)] = source.blob;
+    if (bench?.backdrop) pictures[keyOf(bench.backdrop.blob)] = bench.backdrop.blob;
+  }
   return pictures;
 }
+
+/** Tells whether two collections hold the same pictures. */
+export const listOf = (pictures: StoredPictures): string => Object.keys(pictures).sort().join(" ");
 
 export function packBench({ look, backdrop, shots }: Bench, current: string): StoredBench {
   return {

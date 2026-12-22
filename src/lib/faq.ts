@@ -56,7 +56,7 @@ export const topics: Topic[] = [
     entries: [
       {
         q: "Will the exported image look exactly like the preview?",
-        a: "Yes. The preview and the export are drawn by the same code; the export simply runs it at a higher resolution. What you see is what is written to the file, including hidden areas.",
+        a: "Yes. The preview and the export are drawn by the same code; the export simply runs it at a higher resolution. What you see is what is written to the file, including blurred and pixelated regions.",
       },
       {
         q: "What do the 1x, 2x and 3x export scales mean?",

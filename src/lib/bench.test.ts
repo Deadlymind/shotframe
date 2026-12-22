@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type Bench, freshBench, onlySample, roomOn, sampleShot, shotOf, whereToLook, withoutShot, withShot, withShots } from "./bench";
-import { keyOf, packBench, picturesOf, unpackBench } from "./draft";
+import { keyOf, listOf, packBench, picturesOf, unpackBench } from "./draft";
 import { createAnnotation } from "./shot/defaults";
 import { MAX_SHOTS } from "./shot/project";
 import type { Shot } from "./shot/types";
@@ -80,6 +80,16 @@ describe("the stored draft", () => {
     const blob = new Blob(["x"]);
     expect(keyOf(blob)).toBe(keyOf(blob));
     expect(keyOf(new Blob(["x"]))).not.toBe(keyOf(blob));
+  });
+
+  it("gathers the pictures of two versions, each of them once", () => {
+    const one = { ...benchOf("a", "b"), backdrop: { blob: new Blob(["wall"]), name: "wall" } };
+    const other: Bench = { ...one, shots: [one.shots[1], file("c")] };
+    const all = picturesOf(one, null, other);
+    expect(Object.keys(all)).toHaveLength(4);
+    expect(listOf(all)).toBe(listOf(picturesOf(other, one)));
+    expect(listOf(all)).not.toBe(listOf(picturesOf(one)));
+    expect(picturesOf(null)).toEqual({});
   });
 
   it("leaves out screenshots whose picture is lost", () => {
