@@ -1,0 +1,96 @@
+<style>
+  .sc {
+    position: absolute;
+    inset: 0;
+    background: #8e9bff;
+    color: #14153a;
+    font-family: var(--type);
+    font-stretch: 125%;
+    font-weight: 800;
+  }
+  .sc-name {
+    position: absolute;
+    inset-block-start: 48px;
+    inset-inline-start: 58px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    font-size: 36px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .sc-name img {
+    width: 60px;
+    height: 60px;
+  }
+  .sc-text {
+    position: absolute;
+    inset-block-start: 160px;
+    inset-inline-start: 58px;
+    width: 620px;
+    height: 372px;
+    font-size: 60px;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+  }
+  .sc-text:is(:lang(en), :lang(es), :lang(zh)) {
+    font-size: 76px;
+  }
+  .sc-text:is(:lang(tr), :lang(pt), :lang(id)) {
+    font-size: 55px;
+  }
+  .sc-text:lang(nl) {
+    font-size: 50px;
+  }
+  .sc-text:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+    font-size: 64px;
+    line-height: 1.38;
+    letter-spacing: 0;
+  }
+  .sc-text:is(:lang(ja), :lang(ko)) {
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+  .sc-picture {
+    position: absolute;
+    inset-block-start: 34px;
+    inset-inline-end: -220px;
+    width: 790px;
+  }
+  .sc-picture img {
+    width: 100%;
+  }
+  /* A sample of tangerine moulding, laid on the corner of the frame. */
+  .sc-sample {
+    position: absolute;
+    top: 8.2%;
+    left: 5.2%;
+    width: 128px;
+    height: 128px;
+    background: #ff7a3d;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 34px) 34px, 34px 34px, 34px calc(100% - 34px), 0 100%);
+    transform: rotate(-2.4deg);
+  }
+  [dir="rtl"] .sc-sample {
+    top: 3.2%;
+    right: 7.4%;
+    left: auto;
+    transform: rotate(-2.4deg) scaleX(-1);
+  }
+  .sc-board {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 48px;
+    background: linear-gradient(to bottom, #ffffff 0 12%, #c5c8ea 12% 18%, #ffffff 18% 90%, #c5c8ea 90%);
+  }
+</style>
+<div class="sc">
+  <div class="sc-picture">
+    <img src="/first/wall-wide.webp" alt="" />
+    <i class="sc-sample"></i>
+  </div>
+  <div class="sc-board"></div>
+  <div class="sc-name"><img src="/icon.svg" alt="" /><span>{{name}}</span></div>
+  <div class="sc-text" data-fit>{{text}}</div>
+</div>

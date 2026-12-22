@@ -24,6 +24,10 @@ export function useEditorCommands(exporter: Exporter, pick: () => void): void {
   const ready = assets.image !== null;
   const [file, work, marks, view, looks, change] = [t("File"), t("Work"), t("Tools"), t("View"), t("Look"), t("Settings")];
 
+  const comeBack = () => {
+    desk.setAway(false);
+    focusStage();
+  };
   /** One step back at a time: a sheet, a field, what is in hand, the empty room. */
   const escape = () => {
     const sheet = document.querySelector<HTMLElement>(":popover-open");
@@ -32,7 +36,7 @@ export function useEditorCommands(exporter: Exporter, pick: () => void): void {
     else if (slip) {
       slip.close();
       focusStage();
-    } else desk.setAway(false);
+    } else comeBack();
   };
 
   useCommands([
@@ -55,7 +59,7 @@ export function useEditorCommands(exporter: Exporter, pick: () => void): void {
 
     { id: "next", title: t("Next screenshot"), group: view, keys: ["]", "pagedown"], when: shots.length > 1 && !cropping, run: () => turn(1) },
     { id: "previous", title: t("Previous screenshot"), group: view, keys: ["[", "pageup"], when: shots.length > 1 && !cropping, run: () => turn(-1) },
-    { id: "away", title: t("Step back and look"), group: view, keys: ".", when: ready && !cropping, run: () => desk.setAway(!away), also: "preview full screen" },
+    { id: "away", title: t("Step back and look"), group: view, keys: ".", when: ready && !cropping, run: () => (away ? comeBack() : desk.setAway(true)), also: "preview full screen" },
 
     ...sections.map(({ id, name }) => ({ id: `section-${id}`, title: t(name), group: change, run: () => (desk.section === id ? undefined : desk.openSection(id)) })),
     ...builtInPresets.map((preset) => ({

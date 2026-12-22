@@ -23,4 +23,4 @@ export const firstPaints: Suggestion[] = [
 ];
 
 /** Letter pixels of the key that are left with the box where it starts, and how many there were. */
-export const firstFinding = { left: 1200, all: 2600 };
+export const firstFinding = { left: 1752, all: 3495 };

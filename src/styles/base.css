@@ -465,6 +465,11 @@ a:hover {
   object-fit: contain;
 }
 
+/* The shared sheets and messages are cut square here, like everything else on this wall. */
+:root :is(.k-loadout, .k-icon-button, .k-palette-button, .k-row, .k-shelves a, .k-keys kbd, .k-menu > button, .k-next button, .k-toast-action) {
+  border-radius: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -9,7 +9,7 @@ import type { WallPaint } from "@/lib/shot/wall";
 import { useLocale } from "@/use-locale";
 import { Bar } from "./bar";
 import { CropTable } from "./crop-table";
-import { DeskContext, useDesk } from "./desk";
+import { DeskContext, focusStage, useDesk } from "./desk";
 import { Board, Placard, Shelf } from "./panel";
 import { useSlip } from "./slips";
 import { Stage } from "./stage";
@@ -66,7 +66,7 @@ function Room({ paint }: { paint: WallPaint }) {
     <div className="room on-wall" style={wall} data-away={away || undefined}>
       <SiteHeader />
       <Bar exporter={exporter} onPick={intake.pick} />
-      <main id="main" className="floor" data-section={section ?? undefined} data-slip={slip ? "" : undefined} data-card={slip || section ? "" : undefined}>
+      <main id="main" className="floor" data-section={section ?? undefined} data-slip={slip ? "" : undefined} data-crop={cropping ? "" : undefined} data-card={slip || section ? "" : undefined}>
         <h1 className="unseen">Screenshot editor</h1>
         <Rail />
         <div className="wall">{cropping ? <CropTable /> : <Stage />}</div>
@@ -77,7 +77,15 @@ function Room({ paint }: { paint: WallPaint }) {
         <Board />
       </main>
       {away ? (
-        <button type="button" className="btn come-back" onClick={() => setAway(false)}>
+        <button
+          type="button"
+          className="btn come-back"
+          autoFocus
+          onClick={() => {
+            setAway(false);
+            focusStage();
+          }}
+        >
           Back to work
         </button>
       ) : null}

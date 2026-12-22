@@ -19,7 +19,7 @@ const sheet = ["story", "post-portrait", "post-square", "og", "thumbnail", "bann
 function PencilMark() {
   return (
     <svg className="pencil" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M7 8C24-1 71-2 95 4 103 27 101 74 96 95 70 102 24 101 4 95-3 70-2 28 5 3 9-1 15 1 21 2" vectorEffect="non-scaling-stroke" />
+      <path d="M7 8C24-1 71-2 95 4 103 27 101 72 96 95 70 100 24 100 4 95-3 70-2 28 5 3 9-1 15 1 21 2" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

@@ -140,9 +140,9 @@ export function useActions(state: BenchState): Actions {
       trim,
       openProject,
       pasteFromClipboard: async () => {
-        const useKeys = () => toast.info("Press Ctrl+V (or ⌘V) to paste a screenshot here.");
+        const askForKeys = () => toast.info("Press Ctrl+V (or ⌘V) to paste a screenshot here.");
         if (!navigator.clipboard?.read) {
-          useKeys();
+          askForKeys();
           return;
         }
         try {
@@ -154,7 +154,7 @@ export function useActions(state: BenchState): Actions {
           if (files.length) await take(files, "pasted");
           else toast.info("There is no image on the clipboard. Copy a screenshot first.");
         } catch {
-          useKeys();
+          askForKeys();
         }
       },
       addSample: (id) => {

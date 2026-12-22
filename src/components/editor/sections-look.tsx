@@ -93,9 +93,11 @@ export function LookDetails() {
           ))}
         </ul>
       ) : null}
-      <button type="button" className="text-button" disabled={worn?.id === "gallery"} onClick={() => edit((bench) => ({ ...bench, look: { ...applyStyle(bench.look, defaultStyle, true), canvas: bench.look.canvas } }))}>
-        Back to the first look
-      </button>
+      {worn?.id === "gallery" ? null : (
+        <button type="button" className="text-button" onClick={() => edit((bench) => ({ ...bench, look: { ...applyStyle(bench.look, defaultStyle, true), canvas: bench.look.canvas } }))}>
+          Back to the first look
+        </button>
+      )}
     </>
   );
 }

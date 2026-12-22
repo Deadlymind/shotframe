@@ -111,7 +111,7 @@ function Switcher() {
   const many = shots.length > 1;
   const turn = (step: number) => show(shots[(at + step + shots.length) % shots.length].id);
   return (
-    <div className="switcher">
+    <div className="switcher" data-many={many || undefined}>
       {many ? (
         <button type="button" className="icon-button" aria-label="Previous screenshot" title="Previous screenshot" onClick={() => turn(-1)}>
           <ChevronLeft size={20} aria-hidden="true" className="flips" />

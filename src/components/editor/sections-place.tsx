@@ -117,10 +117,12 @@ export function HangDetails() {
       {range("tiltX", "Tilt X", -45, 45, 1, "°")}
       {range("tiltY", "Tilt Y", -45, 45, 1, "°")}
       {range("perspective", "Perspective", 0, 100, 1, "%")}
-      <button type="button" className="text-button" disabled={hangsLike(layout, straight)} onClick={() => dress("layout", straight)}>
-        <RotateCcw size={16} aria-hidden="true" />
-        <span>Hang it straight</span>
-      </button>
+      {hangsLike(layout, straight) ? null : (
+        <button type="button" className="text-button" onClick={() => dress("layout", straight)}>
+          <RotateCcw size={16} aria-hidden="true" />
+          <span>Hang it straight</span>
+        </button>
+      )}
     </>
   );
 }

@@ -445,7 +445,7 @@
 .proof {
   position: relative;
   display: grid;
-  gap: 8px;
+  gap: 17px;
   align-content: start;
   justify-items: start;
   font-size: 15px;
@@ -493,9 +493,9 @@
 }
 .pencil {
   position: absolute;
-  inset: -13px;
-  width: calc(100% + 26px);
-  height: calc(100% + 26px);
+  inset: -10px;
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
   overflow: visible;
   fill: none;
   stroke: var(--tangerine);
@@ -522,7 +522,7 @@
 }
 .proof:has(:focus-visible) .proof-picture {
   outline: 3px solid #f4f4ff;
-  outline-offset: 16px;
+  outline-offset: 12px;
 }
 .proofs-order {
   grid-column: 2 / span 2;

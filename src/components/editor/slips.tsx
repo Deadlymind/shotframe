@@ -1,6 +1,5 @@
 "use client";
 import { ArrowDownToLine, ArrowUpToLine, Check as Tick, Copy, Scan, SquareDashed, Trash2 } from "lucide-react";
-import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { annotationLabel } from "@/lib/shot/annotations";
 import { annotationColors } from "@/lib/shot/defaults";

@@ -1,5 +1,5 @@
 "use client";
-import { Circle, Crop, Droplets, Grid3x3, Highlighter, type LucideIcon, MousePointer2, MoveUpRight, PaintRoller, Spotlight, Square, Type, ZoomIn } from "lucide-react";
+import { Circle, Crop, Droplets, Eye, Grid3x3, Highlighter, type LucideIcon, MousePointer2, MoveUpRight, PaintRoller, Spotlight, Square, Type, ZoomIn } from "lucide-react";
 import type { ComponentType } from "react";
 import { WHOLE } from "@/lib/shot/crop";
 import type { AnnotationType, Tool } from "@/lib/shot/types";
@@ -60,7 +60,8 @@ export function useTools(): { inHand: ToolInfo["id"]; take: (id: ToolInfo["id"])
 
 export function Rail() {
   const { inHand, take } = useTools();
-  const { image } = useDesk().assets;
+  const { assets, setAway } = useDesk();
+  const { image } = assets;
   return (
     <Toolbar className="rail" label="Tools" upright>
       {toolGroups.map((group) => (
@@ -75,6 +76,12 @@ export function Rail() {
           ))}
         </div>
       ))}
+      <button type="button" className="rail-tool rail-look" aria-keyshortcuts="." disabled={!image} onClick={() => setAway(true)}>
+        <Eye size={20} aria-hidden="true" />
+        <span className="rail-name">
+          Step back and look <kbd aria-hidden="true">.</kbd>
+        </span>
+      </button>
     </Toolbar>
   );
 }
