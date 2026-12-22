@@ -60,8 +60,12 @@
   gap: 12px;
   margin-top: 22px;
 }
+.shop-buttons .btn {
+  padding-inline: 14px;
+}
 
 .hang {
+  --spill: clamp(36px, 6vw, 96px);
   position: relative;
   z-index: 1;
   align-self: stretch;
@@ -75,11 +79,14 @@
 .hang:focus-visible {
   outline-offset: -6px;
 }
-.hang canvas {
+/* Turned by hand, the corners of the frame swing over the edge of its place. */
+.hang :is(canvas, .first) {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: calc(var(--spill) * -1);
+  width: calc(100% + 2 * var(--spill));
+  height: calc(100% + 2 * var(--spill));
+  max-width: none;
+  pointer-events: none;
 }
 .shop .placard {
   position: relative;
@@ -118,11 +125,12 @@
   margin-block-start: 8px;
 }
 .shelf {
+  --gap: clamp(10px, 1.6vw, 26px);
   position: relative;
   z-index: 3;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: clamp(10px, 1.6vw, 26px);
+  gap: var(--gap);
   padding-block: 10px 20px;
 }
 .shelf-item {
@@ -159,9 +167,9 @@
 .shelf-item:hover .shelf-frame {
   outline-width: 2px;
 }
-/* A long name may use the gap to the next frame. */
+/* A long name may use most of the gap to the next frame. */
 .shelf-name {
-  margin-inline-end: -16px;
+  margin-inline-end: calc(7px - var(--gap));
   font-size: 15px;
   font-weight: 550;
   font-stretch: 95%;
@@ -548,6 +556,9 @@
     display: flex;
     flex-wrap: wrap;
   }
+  .shop-buttons .btn {
+    padding-inline: 22px;
+  }
 }
 
 @media (max-width: 760px) {
@@ -574,7 +585,7 @@
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 108px;
-    gap: 16px;
+    --gap: 16px;
     margin-inline: calc(var(--side) * -1);
     padding: 10px var(--side) 12px;
     overflow-x: auto;

@@ -175,6 +175,8 @@ export type RenderOptions = {
   cache?: RenderCache;
   /** Painted under everything; used for JPEG, which cannot be transparent. */
   matte?: string;
+  /** Canvas units that are drawn around the document too, for a picture that may swing over its edge. */
+  bleed?: number;
 };
 
 /**
@@ -182,17 +184,19 @@ export type RenderOptions = {
  * layout it used.
  */
 export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets, scale: number, options: RenderOptions = {}): Layout {
-  const { cache } = options;
+  const { cache, bleed = 0 } = options;
   const layout = computeLayout(doc, assets.image);
   const { W, H, u } = layout;
-  const pw = Math.max(1, Math.round(W * scale));
-  const ph = Math.max(1, Math.round(H * scale));
+  const [across, down] = [W + 2 * bleed, H + 2 * bleed];
+  const pw = Math.max(1, Math.round(across * scale));
+  const ph = Math.max(1, Math.round(down * scale));
   if (target.width !== pw) target.width = pw;
   if (target.height !== ph) target.height = ph;
   const ctx = target.getContext("2d");
   if (!ctx) return layout;
-  const sx = pw / W;
-  const sy = ph / H;
+  const sx = pw / across;
+  const sy = ph / down;
+  const [ox, oy] = [bleed * sx, bleed * sy];
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "source-over";
@@ -203,7 +207,7 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
     ctx.fillStyle = options.matte;
     ctx.fillRect(0, 0, pw, ph);
   }
-  ctx.setTransform(sx, 0, 0, sy, 0, 0);
+  ctx.setTransform(sx, 0, 0, sy, ox, oy);
   drawBackground(ctx, doc.background, W, H, u, assets.bgImage, cache?.regions);
 
   // The flat card, at the resolution its most magnified part needs.
@@ -228,7 +232,7 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
       const b = (sy * M[3]) / rho;
       const c = (sx * M[1]) / rho;
       const d = (sy * M[4]) / rho;
-      pctx.setTransform(a, b, c, d, sx * M[2] - (a + c) * CARD_MARGIN, sy * M[5] - (b + d) * CARD_MARGIN);
+      pctx.setTransform(a, b, c, d, ox + sx * M[2] - (a + c) * CARD_MARGIN, oy + sy * M[5] - (b + d) * CARD_MARGIN);
       pctx.drawImage(card, 0, 0);
     } else {
       warpImage(
@@ -236,7 +240,7 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
         card,
         (x, y) => {
           const p = applyMat(M, (x - CARD_MARGIN) / rho, (y - CARD_MARGIN) / rho);
-          return { x: p.x * sx, y: p.y * sy };
+          return { x: ox + p.x * sx, y: oy + p.y * sy };
         },
         // Large files get smaller pieces, so that straight lines stay straight.
         Math.round(clamp(Math.max(pw, ph) / 100, 28, 56)),
@@ -261,7 +265,7 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
   }
   ctx.drawImage(placed, 0, 0);
 
-  ctx.setTransform(sx, 0, 0, sy, 0, 0);
+  ctx.setTransform(sx, 0, 0, sy, ox, oy);
   if (layout.caption) {
     ctx.fillStyle = layout.caption.color;
     ctx.textAlign = layout.caption.align;

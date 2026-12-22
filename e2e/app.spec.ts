@@ -503,6 +503,20 @@ test("frames the picture on the home page with the keys alone and takes it to th
   await expect(angle).toHaveAttribute("aria-valuenow", "6");
   await settle(page, 400);
   await shoot(page, "shotframe-home-poster");
+  // However far it is turned, no corner is cut off.
+  await angle.press("End");
+  await expect(angle).toHaveAttribute("aria-valuenow", "14");
+  await settle(page, 300);
+  await shoot(page, "shotframe-home-turned");
+  const edge = await page.locator(".hang canvas").evaluate((canvas) => {
+    const { width, height } = canvas as HTMLCanvasElement;
+    const ctx = (canvas as HTMLCanvasElement).getContext("2d");
+    const strips = [[0, 0, width, 1], [0, height - 1, width, 1], [0, 0, 1, height], [width - 1, 0, 1, height]];
+    return Math.max(...strips.flatMap(([x, y, w, h]) => [...(ctx?.getImageData(x, y, w, h).data ?? [255])].filter((_, i) => i % 4 === 3)));
+  });
+  expect(edge).toBeLessThan(4);
+  for (let i = 0; i < 4; i += 1) await angle.press("Shift+ArrowLeft");
+  await expect(angle).toHaveAttribute("aria-valuenow", "6");
   await page.getByRole("link", { name: "Open this in the editor" }).focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/editor\/$/);

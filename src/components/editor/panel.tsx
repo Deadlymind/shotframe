@@ -70,7 +70,7 @@ export function Placard() {
 export function Board() {
   useLocale();
   const desk = useDesk();
-  const { section, openSection } = desk;
+  const { section, openSection, cropping } = desk;
   const slip = useSlip();
   const board = useRef<HTMLDivElement>(null);
 
@@ -87,7 +87,7 @@ export function Board() {
     <div ref={board} className="board" onWheel={(event) => roll(event, board.current?.firstElementChild)}>
       <Toolbar label="What to change" className="labels">
         {sections.map(({ id, name, now }) => (
-          <button key={id} type="button" className="label pick" aria-expanded={section === id && !slip} data-picked={section === id ? "" : undefined} onClick={() => openSection(id)}>
+          <button key={id} type="button" className="label pick" aria-expanded={section === id && !slip} data-picked={section === id && !cropping ? "" : undefined} onClick={() => openSection(id)}>
             <span>{name}</span>
             <small data-user-content="">{now(desk)}</small>
           </button>

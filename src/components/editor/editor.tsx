@@ -53,7 +53,7 @@ function useCareForWork() {
 function Room({ paint }: { paint: WallPaint }) {
   useLocale();
   const desk = useDesk();
-  const { section, opened, away, setAway, cropping, take } = desk;
+  const { section, opened, away, setAway, cropping, take, layout } = desk;
   const exporter = useExport();
   const slip = useSlip();
   const intake = useIntake({ accept: `${IMAGE_ACCEPT},.${PROJECT_ENDING}`, multiple: true, dropText: t("Drop to hang it on the wall"), onFiles: (files, how) => void take(files, how) });
@@ -61,7 +61,7 @@ function Room({ paint }: { paint: WallPaint }) {
   useCareForWork();
 
   // Until the browser has looked for a draft, the stylesheet knows the paint, for the light and the dark theme.
-  const wall = opened ? ({ "--wall": paint.wall, "--on-wall": paint.on, "--off-wall": paint.other } as CSSProperties) : undefined;
+  const wall = opened ? ({ "--wall": paint.wall, "--on-wall": paint.on, "--off-wall": paint.other, "--shape": (layout.H / layout.W).toFixed(4) } as CSSProperties) : undefined;
   return (
     <div className="room on-wall" style={wall} data-away={away || undefined}>
       <SiteHeader />

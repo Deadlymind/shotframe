@@ -1319,6 +1319,9 @@ body:has(.room) .k-toasts {
     padding: 0;
     border: 0;
   }
+  .bar .bar-copy {
+    margin-inline-end: 8px;
+  }
   .switcher {
     justify-content: flex-start;
   }
@@ -1477,6 +1480,23 @@ body:has(.room) .k-toasts {
     min-height: 44px;
   }
 }
+/* On a phone a wide picture needs only a part of the wall. What is open below it takes the rest. */
+@media (max-width: 619px) {
+  .floor[data-card]:not([data-crop]) {
+    grid-template-rows: minmax(0, auto) auto minmax(var(--dock), 1fr) auto;
+  }
+  .floor[data-card][data-section="marks"]:not([data-crop]) {
+    grid-template-rows: minmax(0, auto) auto minmax(calc(var(--dock) - 102px), 1fr) auto;
+  }
+  .floor[data-card]:not([data-crop]) .wall::before {
+    content: "";
+    display: block;
+    height: calc((100vw - 44px) * var(--shape, 0.5625) + var(--spare, 84px));
+  }
+  .floor[data-card]:not([data-crop]) .dock {
+    height: auto;
+  }
+}
 /* A tablet has room for two controls side by side. */
 @media (min-width: 620px) and (max-width: 899px) {
   .card-body {
@@ -1516,6 +1536,9 @@ body:has(.room) .k-toasts {
   .switcher bdi {
     max-width: 48vw;
   }
+  .room:has(.switcher[data-many]) .wall {
+    --spare: 116px;
+  }
   .room:has(.switcher[data-many]) .stage {
     --top: 54px;
   }
@@ -1529,8 +1552,19 @@ body:has(.room) .k-toasts {
     font-size: 15px;
     line-height: 1.12;
   }
-  .bar .bar-export .btn-main > svg,
-  .bar .bar-options .num {
+  .bar .bar-export .btn-main > svg {
     display: none;
+  }
+  /* The format stands here where there is room for it. Otherwise it drops below the edge of the button. */
+  .bar .bar-export .bar-options {
+    flex: 0 1000 auto;
+    flex-flow: row-reverse wrap;
+    min-width: 42px;
+    height: 44px;
+    padding-block: 0;
+    overflow: hidden;
+  }
+  .bar .bar-options svg {
+    height: 40px;
   }
 }

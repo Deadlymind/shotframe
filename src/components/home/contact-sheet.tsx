@@ -100,7 +100,7 @@ function Proof({ size, doc, image, marked, onToggle }: { size: CanvasPreset; doc
       </span>
       <span className="proof-label">
         <span className="proof-name">{size.label}</span>
-        <span className="num proof-size" translate="no">
+        <span className="num proof-size" dir="ltr" translate="no">
           {size.width} × {size.height}
         </span>
       </span>

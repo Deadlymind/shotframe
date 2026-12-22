@@ -97,8 +97,12 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
         if (ctx) drawBackground(ctx, backdrop, room.w, room.h, (room.w + room.h) / 3000, null);
         coat.current = { backdrop, room };
       }
-      const doc = filling({ ...look, background: { ...look.background, ...bare }, annotations: [] }, place.w, place.h);
-      renderScene(frame, doc, { image, bgImage: null }, (place.w * ratio) / computeLayout(doc, image).W, { cache });
+      // The canvas is larger than the place of the picture, because its corners swing out when it is turned.
+      const spill = -frame.offsetLeft;
+      const across = place.w - 2 * spill;
+      const doc = filling({ ...look, background: { ...look.background, ...bare }, annotations: [] }, across, place.h - 2 * spill);
+      const { W } = computeLayout(doc, image);
+      renderScene(frame, doc, { image, bgImage: null }, (across * ratio) / W, { cache, bleed: (spill * W) / across });
       setHung(true);
       if (rolls) {
         roll = old.animate([{ clipPath: "inset(0 0 0 0)" }, { clipPath: "inset(0 0 0 100%)" }], { duration: 250, easing: "cubic-bezier(0.35, 0.1, 0.35, 1)", fill: "forwards" });

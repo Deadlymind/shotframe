@@ -41,7 +41,7 @@ export function Paint({ image, look, onOpen }: Props) {
           {tones.map(({ hex, share }) => (
             <li key={hex} className="num" translate="no">
               <i style={{ background: hex }} />
-              {hex} <strong>{percent(share)}</strong>
+              <span dir="ltr">{hex}</span> <strong>{percent(share)}</strong>
             </li>
           ))}
         </ol>
@@ -75,7 +75,7 @@ function Strip({ paint, open, look, image, onPick }: { paint: Suggestion; open: 
       <span className="strip-name">
         <strong>{paint.name}</strong>
         <span className="num" translate="no">
-          {paint.colors.join(" ")}
+          <bdi dir="ltr">{paint.colors.join(" ")}</bdi>
         </span>
       </span>
     </label>
