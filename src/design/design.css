@@ -9,6 +9,9 @@
   display: none;
   white-space: nowrap;
 }
+html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .ld-design span {
+  font-family: "Loadout Script", system-ui, sans-serif;
+}
 .ld-design[data-design="new"]::after {
   content: "";
   position: absolute;
