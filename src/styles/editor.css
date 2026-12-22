@@ -1222,9 +1222,13 @@ body:has(.room) .k-toasts {
   .sheet-hint {
     display: none;
   }
+  .board {
+    grid-row: 4;
+  }
   .dock {
     display: flex;
     flex-direction: column;
+    grid-column: 1;
     grid-row: 3;
     min-height: 0;
     height: var(--dock);

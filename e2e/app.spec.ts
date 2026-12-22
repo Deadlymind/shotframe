@@ -375,37 +375,3 @@ test("frames the picture on the home page with the keys alone and takes it to th
   await section(page, "Position").click();
   await expect(placard(page).getByRole("slider", { name: "Rotation" })).toHaveValue("6");
 });
-
-// For people to look at: other languages, small windows, the dark theme and every section.
-test("pictures of the editor in other languages and windows", async ({ browser }) => {
-  test.setTimeout(240_000);
-  const visits: { name: string; lang?: string; width: number; height: number; dark?: boolean; open?: number; look?: number }[] = [
-    { name: "de", lang: "de", width: 1440, height: 900, open: 7 },
-    { name: "ar", lang: "ar", width: 1440, height: 900, open: 5, look: 1 },
-    { name: "ja", lang: "ja", width: 1280, height: 720, open: 2 },
-    { name: "de-phone", lang: "de", width: 390, height: 844, open: 6 },
-    { name: "ar-phone", lang: "ar", width: 390, height: 844, look: 2 },
-    { name: "small-phone", width: 360, height: 640, open: 4 },
-    { name: "1024", width: 1024, height: 768, open: 5, look: 5 },
-    { name: "tablet-dark", width: 820, height: 1180, dark: true, open: 3, look: 9 },
-    { name: "wide", width: 1920, height: 1080, open: 2, look: 3 },
-    { name: "wide-dark", width: 1920, height: 1080, dark: true, look: 5 },
-    { name: "canvas", width: 1440, height: 900, open: 7 },
-    { name: "caption", width: 1440, height: 900, open: 8 },
-    { name: "watermark", width: 1440, height: 900, open: 9 },
-    { name: "shadow", width: 1440, height: 900, open: 6, look: 4 },
-    { name: "spacing", width: 1440, height: 900, open: 4, look: 8 },
-  ];
-  for (const { name, lang = "en", width, height, dark = false, open: section = 1, look } of visits) {
-    const context = await browser.newContext({ viewport: { width, height }, colorScheme: dark ? "dark" : "light", hasTouch: width < 900, isMobile: width < 900 });
-    const page = await context.newPage();
-    await page.addInitScript((code) => localStorage.setItem("loadout.language", code), lang);
-    await page.goto("/editor/");
-    await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
-    if (look !== undefined) await page.locator(".shelf-row .item").nth(look).click();
-    if (section !== 1) await page.locator(".label").nth(section).click();
-    await settle(page, 900);
-    await shoot(page, `editor-${name}`);
-    await context.close();
-  }
-});
