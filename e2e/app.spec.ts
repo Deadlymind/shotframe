@@ -209,10 +209,11 @@ test("draws marks with the mouse and really covers what is below", async ({ page
   await drag(page, [0.3, 0.7], [0.3, 0.7]);
   await page.keyboard.type("Nobody reads this key");
   await expect(placard(page).getByRole("textbox", { name: "Label text" })).toHaveValue("Nobody reads this key");
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-
-  await page.keyboard.press("s");
+  // Out of the field, away from the mark and on to the next tool, faster than a screen can show it.
+  await page.evaluate(() => {
+    for (const key of ["Escape", "Escape", "s"]) document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+  });
+  await expect(placard(page).getByRole("heading", { name: "Spotlight" })).toBeVisible();
   await drag(page, [0.25, 0.3], [0.75, 0.75]);
   await expect(placard(page).getByRole("slider", { name: "Darkness" })).toBeVisible();
   await section(page, "Annotations").click();
@@ -379,6 +380,16 @@ test("saves a project and opens it again", async ({ page }, info) => {
   await shoot(page, "shotframe-project");
   await page.getByRole("button", { name: "Start again" }).click();
   await expect(page.locator(".switcher-name")).toContainText("Dashboard");
+  // The message brings the whole work back, whatever has been done since.
+  await item(page, "Bottle green").click();
+  await expect(section(page, "Look")).toContainText("Bottle green");
+  await page.locator(".k-toast", { hasText: "Started again" }).getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".switcher-name")).toContainText("Roadmap");
+  await expect(section(page, "Look")).toContainText("Poster");
+
+  await page.getByRole("button", { name: "Project" }).click();
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(page.locator(".switcher-name")).toContainText("Dashboard");
   await page.locator('input[type="file"][multiple]').setInputFiles([file]);
   await expect(page.locator(".switcher-name")).toContainText("Roadmap");
   await expect(section(page, "Look")).toContainText("Poster");
@@ -408,9 +419,13 @@ test("replaces a screenshot and a backdrop picture, and takes every step back", 
   await handOver(field, "Plan.svg", "#e8344a");
   await expect(page.locator(".switcher-name")).toContainText("Plan");
   await middleIs("#e8344a").toBe(true);
+  const message = page.getByText("Replaced the screenshot");
+  await expect(message).toBeVisible();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(page.locator(".switcher-name")).toContainText("Dashboard");
   await middleIs("#e8344a").toBe(false);
+  // Its button would take back something else from now on, so it does not wait for its nine seconds.
+  await expect(message).toBeHidden({ timeout: 3000 });
 
   await section(page, "Backdrop").click();
   await placard(page).locator(".segments label", { hasText: /^Image$/ }).click();
@@ -444,6 +459,42 @@ test("keeps looks of your own", async ({ page }) => {
   await item(page, "Release notes").click();
   await expect(section(page, "Look")).toContainText("Release notes");
   await expect(section(page, "Shadow and border")).toContainText("Hard");
+
+  // One that was deleted by mistake comes back, and one that was saved in the meantime stays.
+  await placard(page).getByRole("button", { name: "Delete Release notes" }).click();
+  await expect(item(page, "Release notes")).toBeHidden();
+  await placard(page).getByRole("textbox", { name: "Name of your own look" }).fill("Handbook");
+  await placard(page).getByRole("button", { name: "Save this look" }).click();
+  await expect(item(page, "Handbook")).toBeVisible();
+  await page.locator(".k-toast", { hasText: "Deleted" }).getByRole("button", { name: "Undo" }).click();
+  await expect(item(page, "Release notes")).toBeVisible();
+  await expect(item(page, "Handbook")).toBeVisible();
+});
+
+test("offers to take a step back only as long as it is the last one", async ({ page }) => {
+  await open(page);
+  await page.locator('input[type="file"][multiple]').setInputFiles([shot("Orders.png", "#ffd9c2"), shot("Invoices.png", "#c2ffd9")]);
+  await expect(page.getByText("Added 2 screenshots")).toBeVisible();
+  await section(page, "Screenshots").click();
+  const removed = page.locator(".k-toast", { hasText: "Removed" });
+  const remove = placard(page).getByRole("button", { name: "Remove", exact: true });
+
+  await remove.click();
+  await expect(page.locator(".shot")).toHaveCount(1);
+  await removed.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".shot")).toHaveCount(2);
+
+  await remove.click();
+  await expect(removed).toBeVisible();
+  await section(page, "Look").click();
+  await item(page, "Poster").click();
+  await expect(section(page, "Look")).toContainText("Poster");
+  await expect(removed).toBeHidden({ timeout: 3000 });
+  // The way back is still there, one step after the other.
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await section(page, "Screenshots").click();
+  await expect(page.locator(".shot")).toHaveCount(2);
 });
 
 test("copies the picture to the clipboard and takes one from there", async ({ page }) => {
@@ -646,15 +697,16 @@ test("counts what is left of a hidden key on the home page: all of it, or nothin
   await part.scrollIntoViewIfNeeded();
   await expect(box).toBeVisible();
   const left = part.locator(".opened-count strong");
-  const all = (await part.locator(".opened-count span").textContent())?.match(/[\d,]+/)?.[0] ?? "";
-  expect(all).toMatch(/^\d,\d{3}$/);
-  await expect(left).not.toHaveText(all);
+  await expect(left).toHaveText(/^\d,\d{3}$/);
 
   await part.locator(".segments label", { hasText: "Cover" }).click();
   await part.getByRole("button", { name: "Put the box over the key" }).click();
   await expect(left).toHaveText("0");
   await settle(page, 300);
   await shoot(page, "shotframe-home-hidden");
+  // By now the browser has counted the letters itself. Until then a figure stands there that was made earlier.
+  const all = (await part.locator(".opened-count span").textContent())?.match(/[\d,]+/)?.[0] ?? "";
+  expect(all).toMatch(/^\d,\d{3}$/);
 
   // Pulled away from the key, the box hides nothing, and the whole key is in the file again.
   await box.scrollIntoViewIfNeeded();

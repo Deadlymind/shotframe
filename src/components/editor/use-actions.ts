@@ -9,7 +9,7 @@ import { newId } from "@/lib/shot/defaults";
 import { croppedImage, findTrim, ownCopy, stemOf } from "@/lib/shot/image";
 import { MAX_SHOTS, packProject, PROJECT_ENDING, unpackProject } from "@/lib/shot/project";
 import { samples } from "@/lib/shot/samples";
-import type { Rect, SampleId, Shot, ShotImage } from "@/lib/shot/types";
+import type { Project, Rect, SampleId, Shot, ShotImage } from "@/lib/shot/types";
 import type { BenchState } from "./use-bench";
 
 /** "1440 × 900", kept in this order in right-to-left languages too. */
@@ -69,7 +69,10 @@ export function useActions(state: BenchState): Actions {
 
   return useMemo<Actions>(() => {
     const edit = (change: (bench: Bench) => Bench) => now.current.edit(change);
-    const undo = { label: "Undo", onClick: () => now.current.undo() };
+    const takeBack = () => now.current.takeBack();
+    const project = (): Project => ({ ...now.current.bench, current: now.current.shot.id });
+    /** For the message about a whole project that has gone: a button that brings it back, whatever has been done since. */
+    const bringBack = (before: Project, label: string) => ({ action: { label, onClick: () => now.current.exchange(before) } });
 
     const trim: Actions["trim"] = (shot, whole) => {
       const inner = findTrim(croppedImage(whole, shot.crop));
@@ -78,15 +81,15 @@ export function useActions(state: BenchState): Actions {
         return;
       }
       edit((bench) => withShot(bench, shot.id, (one) => recropped(one, whole, within(shot.crop, inner))));
-      toast.success("Trimmed the plain border", { action: undo });
+      toast.success("Trimmed the plain border", takeBack());
     };
 
     const openProject: Actions["openProject"] = async (file) => {
       try {
-        const project = await unpackProject(file);
-        const lost = !onlySample(now.current.bench);
-        now.current.exchange(project);
-        toast.success(t("Opened {name}", { name: file.name }), lost ? { action: { label: "Bring back the last one", onClick: undo.onClick } } : undefined);
+        const next = await unpackProject(file);
+        const [before, lost] = [project(), !onlySample(now.current.bench)];
+        now.current.exchange(next);
+        toast.success(t("Opened {name}", { name: file.name }), lost ? bringBack(before, "Bring back the last one") : undefined);
       } catch (error) {
         toast.error(reasonOf(error));
       }
@@ -130,8 +133,8 @@ export function useActions(state: BenchState): Actions {
 
     const take: Actions["take"] = async (files, how) => {
       await now.current.whenOpened;
-      const project = files.find(isProject);
-      if (project) await openProject(project);
+      const saved = files.find(isProject);
+      if (saved) await openProject(saved);
       else await addShots(files, how);
     };
 
@@ -166,14 +169,14 @@ export function useActions(state: BenchState): Actions {
           const blob = await ownCopy(file);
           await decode(blob, file.name);
           edit((bench) => withShot(bench, id, ({ annotations }) => ({ id, name: stemOf(file.name) || "screenshot", source: { kind: "file", blob }, crop: null, annotations })));
-          toast.success("Replaced the screenshot", { description: "The marks have stayed where they were.", action: undo });
+          toast.success("Replaced the screenshot", { description: "The marks have stayed where they were.", ...takeBack() });
         } catch (error) {
           toast.error(reasonOf(error), { description: file.name });
         }
       },
       removeShot: (shot) => {
         edit((bench) => withoutShot(bench, shot.id));
-        toast.success(t("Removed {name}", { name: shotTitle(shot) }), { action: undo });
+        toast.success(t("Removed {name}", { name: shotTitle(shot) }), takeBack());
       },
       rename: (id, name) => now.current.edit((bench) => withShot(bench, id, (shot) => ({ ...shot, name, label: undefined })), `name ${id}`),
       setBackdrop: async (file) => {
@@ -187,12 +190,13 @@ export function useActions(state: BenchState): Actions {
       },
       removeBackdrop: () => edit((bench) => ({ ...bench, backdrop: null })),
       saveProject: async () => {
-        const { bench, shot } = now.current;
-        save(await packProject({ ...bench, current: shot.id }), fileName(shot.name, PROJECT_ENDING, "screenshot"));
+        const { name } = now.current.shot;
+        save(await packProject(project()), fileName(name, PROJECT_ENDING, "screenshot"));
       },
       startAgain: () => {
+        const before = project();
         now.current.exchange({ ...freshBench(), current: FIRST });
-        toast.success("Started again", { action: undo });
+        toast.success("Started again", bringBack(before, "Undo"));
       },
     };
   }, []);

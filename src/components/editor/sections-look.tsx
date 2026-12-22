@@ -56,8 +56,14 @@ export function LookDetails() {
   };
   const drop = (preset: StylePreset) => {
     const before = loadUserPresets();
+    const place = before.findIndex(({ id }) => id === preset.id);
     if (!keepLooks(before.filter(({ id }) => id !== preset.id))) return;
-    toast.success(t("Deleted “{name}”", { name: preset.name }), { action: { label: "Undo", onClick: () => keepLooks(before) } });
+    // It goes back to its place, and whatever has been saved since then stays.
+    const putBack = () => {
+      const others = loadUserPresets().filter(({ id }) => id !== preset.id);
+      keepLooks([...others.slice(0, place), preset, ...others.slice(place)].slice(-60));
+    };
+    toast.success(t("Deleted “{name}”", { name: preset.name }), { action: { label: "Undo", onClick: putBack } });
   };
   return (
     <>

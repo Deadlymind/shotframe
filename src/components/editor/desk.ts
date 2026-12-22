@@ -59,7 +59,12 @@ export type Desk = BenchState &
 
 /** Gives the keyboard to the picture, after something that had it has gone. */
 export function focusStage(): void {
-  requestAnimationFrame(() => document.querySelector<HTMLElement>(".sheet-hand")?.focus({ preventScroll: true }));
+  const find = () => document.querySelector<HTMLElement>(".sheet-hand");
+  const picture = find();
+  // At once, or the next key would still be typed into the field that has just been left.
+  if (picture) picture.focus({ preventScroll: true });
+  // The crop table stood in its place, and it comes back with the next frame.
+  else requestAnimationFrame(() => find()?.focus({ preventScroll: true }));
 }
 
 export const DeskContext = createContext<Desk | null>(null);

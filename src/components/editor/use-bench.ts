@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { readKey, toast, useDraft, useHistory, writeKey } from "@/kit";
+import { readKey, toast, type ToastOptions, useDraft, useHistory, writeKey } from "@/kit";
 import { type Bench, FIRST, freshBench, shotOf, whereToLook } from "@/lib/bench";
 import { DRAFT, DRAFT_PICTURES, noteDraft, packBench, picturesOf, type StoredBench, type StoredPictures, unpackBench } from "@/lib/draft";
 import { takeHandover } from "@/lib/handover";
@@ -9,6 +9,8 @@ import type { Project, Shot } from "@/lib/shot/types";
 
 /** How far undo reaches. */
 const STEPS = 120;
+/** The message that offers to take the last step back. There is never more than one. */
+const LAST_STEP = "last-step";
 
 export type BenchState = {
   /** What is on screen, together with a drag that is still going on. */
@@ -30,10 +32,12 @@ export type BenchState = {
   cancel: () => void;
   undo: () => void;
   redo: () => void;
+  /** For the message about a step that has just been made: a button that takes it back. */
+  takeBack: () => Pick<ToastOptions, "id" | "action">;
   canUndo: boolean;
   canRedo: boolean;
   show: (id: string) => void;
-  /** Puts another project in the place of this one. Undo brings this one back. */
+  /** Puts another project in the place of this one. That is one step, too. */
   exchange: (project: Project) => void;
 };
 
@@ -75,6 +79,36 @@ export function useBench(): BenchState {
     setCurrent(whereToLook(followed, value, current));
   }
 
+  // The button in a message always takes back the newest step. So the message goes when another step follows, when its
+  // own has been taken back some other way, and when the visitor leaves the page.
+  const offered = useRef<{ result: Bench | null } | null>(null);
+  useEffect(() => {
+    const step = offered.current;
+    if (!step) return;
+    if (!step.result) step.result = value;
+    else if (step.result !== value) {
+      offered.current = null;
+      toast.dismiss(LAST_STEP);
+    }
+  }, [value]);
+  useEffect(() => () => toast.dismiss(LAST_STEP), []);
+  const stepBack = useCallback(() => {
+    setLive(null);
+    undo();
+  }, [undo]);
+  const takeBack = useCallback(() => {
+    offered.current = { result: null };
+    return { id: LAST_STEP, action: { label: "Undo", onClick: stepBack } };
+  }, [stepBack]);
+  const exchange = useCallback(
+    (project: Project) => {
+      setLive(null);
+      set(benchOf(project));
+      setCurrent(project.current);
+    },
+    [set],
+  );
+
   const [found, setFound] = useState<StoredBench | null>(null);
   const [opened, setOpened] = useState(false);
   const [restored, setRestored] = useState(false);
@@ -112,7 +146,7 @@ export function useBench(): BenchState {
       if (last && next) {
         set(benchOf(next));
         setCurrent(next.current);
-        toast.info("The work you had here is kept.", { action: { label: "Bring it back", onClick: undo } });
+        toast.info("The work you had here is kept.", { action: { label: "Bring it back", onClick: () => exchange(last) } });
       }
       setOpened(true);
       gate.open();
@@ -120,7 +154,7 @@ export function useBench(): BenchState {
     return () => {
       active = false;
     };
-  }, [draft.ready, opened, found, reset, set, undo, gate]);
+  }, [draft.ready, opened, found, reset, set, exchange, gate]);
 
   const refused = draft.refused || full;
   const edit = useCallback<BenchState["edit"]>(
@@ -131,14 +165,6 @@ export function useBench(): BenchState {
     [set],
   );
   const cancel = useCallback(() => setLive(null), []);
-  const exchange = useCallback(
-    (project: Project) => {
-      setLive(null);
-      set(benchOf(project));
-      setCurrent(project.current);
-    },
-    [set],
-  );
   const bench = live ?? value;
 
   return {
@@ -154,14 +180,12 @@ export function useBench(): BenchState {
       if (live) edit(() => live);
     },
     cancel,
-    undo: () => {
-      setLive(null);
-      undo();
-    },
+    undo: stepBack,
     redo: () => {
       setLive(null);
       redo();
     },
+    takeBack,
     canUndo,
     canRedo,
     show: setCurrent,
