@@ -405,16 +405,13 @@
   width: 100%;
   image-rendering: pixelated;
 }
+/* One sentence that starts with a large number. */
 .opened-count {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 18px;
   font-size: clamp(17px, 1.7vw, 23px);
   line-height: 1.25;
 }
 .opened-count strong {
-  min-width: 2.2em;
+  margin-inline-end: 0.06em;
   font-size: clamp(54px, 7.4vw, 108px);
   font-weight: 800;
   line-height: 0.95;

@@ -201,7 +201,7 @@ export function Redaction() {
         <p className="opened-count">
           <strong className="num" translate="no">
             {found ? figure(found.left) : "–"}
-          </strong>
+          </strong>{" "}
           <span data-user-content="">{found ? t("of {count} letter pixels are left in the exported PNG", { count: figure(found.all) }) : null}</span>
         </p>
         <button type="button" className="btn" onClick={coverKey}>

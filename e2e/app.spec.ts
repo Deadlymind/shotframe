@@ -238,7 +238,6 @@ test("keeps the work of two tabs apart, hands both back and clears both", async 
   await title(page).toContainText("Morning");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await pictures(page, 2);
-  await section(page, "Look").click();
   await item(page, "Poster").click();
   await expect(section(page, "Look")).toContainText("Poster");
   await page.reload();
