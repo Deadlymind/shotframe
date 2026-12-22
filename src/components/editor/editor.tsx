@@ -416,7 +416,7 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
               <bdi translate="no">Shot<span className="text-brand">Frame</span></bdi>
             </span>
           </Link>
-          <nav className="ml-2 hidden items-center lg:flex" aria-label="Site">
+          <nav className="ml-2 hidden items-center lg:flex [html:not([lang=en])_&]:max-xl:hidden!" aria-label="Site">
             <Link href="/faq/" className="rounded-md px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground">
               FAQ
             </Link>
@@ -424,14 +424,14 @@ function EditorApp({ initialSample }: { initialSample: SampleId | null }) {
               Privacy
             </Link>
           </nav>
-          <div className="ms-auto flex items-center gap-1.5 max-[379px]:[&_.ld-design]:hidden">
+          <div className="ms-auto flex items-center gap-1.5 max-[379px]:[&_.ld-design]:hidden!">
             <Button type="button" variant="outline" size="lg" className="max-[390px]:px-1.5" aria-label={assets.image ? "Replace" : "Add image"} onClick={api.pickImage}>
-              <Upload /> <span className="hidden sm:inline">{assets.image ? "Replace" : "Add image"}</span>
+              <Upload /> <span className="hidden sm:inline [html:not([lang=en])_&]:max-lg:hidden!">{assets.image ? "Replace" : "Add image"}</span>
             </Button>
             <DropdownMenu dir={rtl() ? "rtl" : "ltr"}>
               <DropdownMenuTrigger asChild>
                 <Button type="button" variant="ghost" size="lg" className="max-[390px]:px-1.5" aria-label="Load a sample screenshot">
-                  <Sparkles /> <span className="hidden md:inline">Samples</span>
+                  <Sparkles /> <span className="hidden md:inline [html:not([lang=en])_&]:max-lg:hidden!">Samples</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
