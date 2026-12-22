@@ -31,6 +31,11 @@ describe("the order in which things are hidden", () => {
     expect(touched({ x: -20, y: 90, w: 500, h: 500 }, 100, 100)).toEqual({ x: 0, y: 90, w: 100, h: 10 });
     expect(touched({ x: 100, y: 0, w: 5, h: 5 }, 100, 100)).toBeNull();
   });
+
+  it("takes a little more from a small copy, where the pixels have run into each other", () => {
+    expect(veilsOf([cover], 420, 280, 2).map(({ area }) => area)).toEqual([{ x: 40, y: 26, w: 46, h: 60 }]);
+    expect(veilsOf([mark("e", "blur", 0, 1)], 420, 280, 2).map(({ area }) => area)).toEqual([{ x: 0, y: 26, w: 420, h: 60 }]);
+  });
 });
 
 describe("what a blurred area is computed from", () => {

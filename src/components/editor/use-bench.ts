@@ -18,6 +18,8 @@ export type BenchState = {
   /** What is on screen, together with a drag that is still going on. */
   bench: Bench;
   shot: Shot;
+  /** The same screenshot as the last finished step left it, for what can wait until a drag is over. */
+  settled: Shot;
   /** False until the browser has been asked for the work of last time. */
   opened: boolean;
   /** Resolves when it has been. Files that arrive earlier wait for this. */
@@ -178,6 +180,7 @@ export function useBench(): BenchState {
   return {
     bench,
     shot: shotOf(bench, current),
+    settled: shotOf(value, current),
     opened,
     whenOpened: gate.promise,
     savedAt,

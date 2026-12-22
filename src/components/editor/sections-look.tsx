@@ -81,8 +81,8 @@ const kinds: { id: BackgroundKind; name: string }[] = [
 const sameColors = (a: readonly string[], b: readonly string[]) => a.join().toLowerCase() === b.join().toLowerCase();
 
 export function BackdropShelf() {
-  const { look, small, dress } = useDesk();
-  const { image } = small;
+  const { look, assets, dress } = useDesk();
+  const { image } = assets;
   const bg = look.background;
   const paints = useMemo(() => (image ? suggestBackdrops(measurePalette(image), image.edgeColor) : []), [image]);
   const mixed = useMemo(() => paints.map((paint) => ({ paint, background: { ...defaultStyle.background, ...paint.background } })), [paints]);

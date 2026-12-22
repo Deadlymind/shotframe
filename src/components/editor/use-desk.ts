@@ -5,13 +5,15 @@ import { toast } from "@/kit";
 import { withShot } from "@/lib/bench";
 import { PHONE, useMedia, useMounted, useSay } from "@/lib/hooks";
 import { useShotPicture, useWholePicture } from "@/lib/pictures";
+import { withoutHidden } from "@/lib/shot/clean";
 import { average } from "@/lib/shot/color";
 import { annotationColors } from "@/lib/shot/defaults";
 import { computeLayout } from "@/lib/shot/geometry";
+import { isRedaction } from "@/lib/shot/hide";
 import { measurePalette, reducedImage } from "@/lib/shot/image";
 import { loadUserPresets, saveUserPresets } from "@/lib/shot/presets";
 import { localizedDoc } from "@/lib/shot/text";
-import type { Assets, Rect, ShotImage, StylePreset, Tool } from "@/lib/shot/types";
+import type { Annotation, Assets, Rect, ShotImage, StylePreset, Tool } from "@/lib/shot/types";
 import { averageBackdrop, type WallPaint, wallPaint } from "@/lib/shot/wall";
 import { type Desk, focusStage, type SectionId } from "./desk";
 import { recropped, useActions } from "./use-actions";
@@ -33,7 +35,11 @@ export function useDeskState(): { desk: Desk; paint: WallPaint } {
   const doc = useMemo(() => localizedDoc({ ...look, annotations: shot.annotations }, say), [look, shot.annotations, say]);
   const layout = useMemo(() => computeLayout(doc, image), [doc, image]);
   const assets = useMemo<Assets>(() => ({ image, bgImage: wall }), [image, wall]);
-  const small = useMemo<Assets>(() => ({ image: smaller(image), bgImage: smaller(wall) }), [image, wall]);
+  // A text, so that the prints are only made again when something else is hidden.
+  const hidden = JSON.stringify(state.settled.annotations.filter(isRedaction));
+  const smallImage = useMemo(() => smaller(image), [image]);
+  const smallWall = useMemo(() => smaller(wall), [wall]);
+  const small = useMemo<Assets>(() => ({ image: smallImage && withoutHidden(smallImage, JSON.parse(hidden) as Annotation[]), bgImage: smallWall }), [smallImage, smallWall, hidden]);
 
   const [tool, setTool] = useState<Tool>("select");
   const [selectedId, setSelectedId] = useState<string | null>(null);

@@ -1,8 +1,10 @@
 "use client";
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useMemo, useRef } from "react";
 import { pixelRatio } from "@/components/picture/scene";
 import { type BoxGrip, reshape } from "@/lib/box";
 import { useSize } from "@/lib/hooks";
+import { remapAnnotations } from "@/lib/shot/crop";
+import { hiddenCopy, veilsOf } from "@/lib/shot/hide";
 import type { Rect } from "@/lib/shot/types";
 import type { View } from "@/lib/view";
 import { useDesk } from "./desk";
@@ -32,10 +34,17 @@ export function CropTable() {
   const zoom = whole ? look.zoom : 0;
   const width = whole ? Math.floor(whole.width * zoom) : 0;
   const height = whole ? Math.floor(whole.height * zoom) : 0;
+  // What is hidden on the wall is hidden here as well.
+  const source = useMemo(() => {
+    if (!whole) return null;
+    const veils = veilsOf(remapAnnotations(shot.annotations, whole, shot.crop, null), whole.width, whole.height);
+    return veils.length ? hiddenCopy(whole, veils, null).canvas : whole.source;
+  }, [whole, shot.annotations, shot.crop]);
+  const laidOut = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const target = canvas.current;
-    if (!target || !whole || width < 1 || height < 1) return;
+    if (!target || !whole || !source || width < 1 || height < 1) return;
     // More pixels than the screenshot has would show nothing more of it.
     const scale = Math.min(1, (width * pixelRatio()) / whole.width, Math.sqrt(MOST_PIXELS / (whole.width * whole.height)));
     const [w, h] = [Math.max(1, Math.round(whole.width * scale)), Math.max(1, Math.round(whole.height * scale))];
@@ -45,10 +54,10 @@ export function CropTable() {
       const ctx = target.getContext("2d");
       if (!ctx) return;
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(whole.source, 0, 0, w, h);
-      target.dataset.version = String(whole.version);
+      ctx.drawImage(source, 0, 0, w, h);
+      laidOut.current = source;
     };
-    if (target.dataset.version !== String(whole.version)) {
+    if (laidOut.current !== source) {
       lay();
       return;
     }
@@ -56,7 +65,7 @@ export function CropTable() {
     // While somebody zooms, the last one is stretched.
     const wait = setTimeout(lay, 90);
     return () => clearTimeout(wait);
-  }, [whole, width, height]);
+  }, [whole, source, width, height]);
 
   // The keyboard goes with the tool.
   const area = useRef<HTMLDivElement>(null);

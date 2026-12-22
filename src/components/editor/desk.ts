@@ -15,7 +15,7 @@ export type Desk = BenchState &
     doc: Doc;
     layout: Layout;
     assets: Assets;
-    /** The same pictures, small enough for prints. */
+    /** The same pictures, small enough for prints, and without what is hidden. */
     small: Assets;
     /** The screenshot before its crop. */
     whole: ShotImage | null;

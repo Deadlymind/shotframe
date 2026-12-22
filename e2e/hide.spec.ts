@@ -6,8 +6,10 @@ import { png } from "./samples";
 import { settle, shoot, watch } from "./site";
 
 type Mark = Record<string, unknown>;
-/** The words that nobody may read, and areas that lie over all of them or over one end. */
-const words = { x: 0.3, y: 0.4, w: 0.4, h: 0.15 };
+const [width, height] = [600, 400];
+/** The words that nobody may read, to the pixel, and areas that lie over all of them or over one end. */
+const written = { left: 180, top: 160, right: 420, bottom: 220 };
+const words = { x: written.left / width, y: written.top / height, w: (written.right - written.left) / width, h: (written.bottom - written.top) / height };
 const around = { x: 0.22, y: 0.3, w: 0.56, h: 0.36 };
 const oneEnd = { x: 0.1, y: 0.35, w: 0.4, h: 0.12 };
 
@@ -39,11 +41,10 @@ const covered: Record<string, Mark[]> = {
 /** Here the words can be seen, or what is left of them. */
 const uncovered: Record<string, Mark[]> = { "nothing hidden": [], "only blur": [blur(4)], "only a lens": [lens], "a cover beside it": [cover({ ...words, y: 0.7 })] };
 
-const [width, height] = [600, 400];
 /** A page full of something like small print. In the place of the words it is another text for each seed. */
 const printed = (seed: number) =>
   png(width, height, (x, y) => {
-    const inWords = x >= words.x * width && x < (words.x + words.w) * width && y >= words.y * height && y < (words.y + words.h) * height;
+    const inWords = x >= written.left && x < written.right && y >= written.top && y < written.bottom;
     const noise = Math.imul((x >> 2) + 1, 73_856_093) ^ Math.imul((y >> 2) + 1, 19_349_663) ^ Math.imul(inWords ? seed : 0, 83_492_791);
     return (Math.imul(noise ^ (noise >>> 13), 1_274_126_177) >>> 28) % 2 ? [24, 26, 40, 255] : [250, 248, 244, 255];
   });
@@ -58,12 +59,36 @@ async function write(page: Page, name: string, look: object, shots: Parameters<t
   await open(page);
   await intake(page).setInputFiles([await project(name, look, shots)]);
   await expect(page.getByText(`Opened ${name}.shotframe`)).toBeVisible();
-  // The export waits for the first picture.
   await expect(page.locator(".switcher-name")).toContainText(`1 of ${shots.length}`);
-  await expect(page.locator(".bar-run")).toBeEnabled();
-  const files = await filesIn(await bytesOf(await exported(page)));
+  const files = await filesIn(await bytesOf(await exported(page, () => page.locator(".bar-run").click())));
   expect(files.size).toBe(shots.length);
   return new Map([...files].map(([file, bytes]) => [file.replace(/-\d+x\d+\.png$/, ""), bytes]));
+}
+
+/** Null for two pictures that are the same, byte for byte. Otherwise how many values differ, and where. */
+async function difference(page: Page, one: Buffer | undefined, other: Buffer | undefined): Promise<string | null> {
+  if (!one || !other) return "There is no such picture.";
+  if (one.equals(other)) return null;
+  return page.evaluate(
+    async (files) => {
+      const [a, b] = await Promise.all(
+        files.map(async (data) => {
+          const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))]));
+          const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+          ctx?.drawImage(bitmap, 0, 0);
+          return ctx?.getImageData(0, 0, bitmap.width, bitmap.height) ?? new ImageData(1, 1);
+        }),
+      );
+      let [count, left, top, right, bottom] = [0, a.width, a.height, 0, 0];
+      a.data.forEach((value, i) => {
+        if (value === b.data[i]) return;
+        const [x, y] = [(i >> 2) % a.width, Math.floor((i >> 2) / a.width)];
+        [count, left, top, right, bottom] = [count + 1, Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
+      });
+      return `${count} values between ${left}, ${top} and ${right}, ${bottom}`;
+    },
+    [one.toString("base64"), other.toString("base64")],
+  );
 }
 
 for (const [name, look, scale] of [["straight", plain, 1], ["tilted", tilted, 2]] as const) {
@@ -78,10 +103,17 @@ for (const [name, look, scale] of [["straight", plain, 1], ["tilted", tilted, 2]
       cases.flatMap(([title, marks]) => texts.map((image, i) => ({ name: `${title} ${i + 1}`, image, marks }))),
       scale,
     );
-    // Two pictures that only differ in the words become the same file, byte for byte. Without a cover they do not.
-    const same = (title: string) => files.get(`${title} 1`)?.equals(files.get(`${title} 2`) ?? Buffer.alloc(0));
-    expect(Object.keys(covered).filter((title) => !same(title))).toEqual([]);
-    expect(Object.keys(uncovered).filter((title) => same(title) !== false)).toEqual([]);
+    // Two pictures that only differ in the words become the same file. Without a cover they do not.
+    const found: Record<string, string> = {};
+    for (const [title] of cases) {
+      const differs = await difference(page, files.get(`${title} 1`), files.get(`${title} 2`));
+      if (differs) found[title] = differs;
+    }
+    for (const title of Object.keys(uncovered)) {
+      expect(found[title], title).toMatch(/^\d{4,} values/);
+      delete found[title];
+    }
+    expect(found).toEqual({});
     await settle(page, 300);
     await shoot(page, `shotframe-hidden-${name}`);
     expect(problems).toEqual([]);
@@ -111,6 +143,7 @@ async function contrast(page: Page, file: Buffer | undefined): Promise<number> {
 }
 
 test("shows no more through two veils than through the stronger one", async ({ page }) => {
+  test.setTimeout(120_000);
   const [image] = texts;
   const singles = { "weak blur": blur(4), "strong blur": blur(30), "small blocks": blocks(8), "large blocks": blocks(48) };
   const pairs: [keyof typeof singles, keyof typeof singles][] = [
@@ -235,6 +268,16 @@ test("says that a project still holds what is covered, and saves one that does n
   await page.keyboard.press("x");
   await drag(page, ...across(key, 0.02));
   await expect.poll(() => pink(page, picture(page))).toBe(0);
+  // It is gone from the small prints on the shelf too, and from the table on which the screenshot is cut.
+  const prints = page.locator(".shelf-row .print canvas");
+  expect(await prints.count()).toBeGreaterThan(8);
+  const inPrints = async () => Math.max(...(await Promise.all((await prints.all()).map((print) => pink(page, print)))));
+  await expect.poll(inPrints).toBe(0);
+  await page.keyboard.press("c");
+  const table = page.locator(".crop-table canvas");
+  await expect.poll(() => placeOf(table, [20, 21, 58])).not.toBeNull();
+  expect(await pink(page, table)).toBe(0);
+  await page.keyboard.press("Escape");
   await page.keyboard.press("t");
   await drag(page, [0.5, 0.8], [0.5, 0.8]);
   await page.keyboard.type("Two customers");

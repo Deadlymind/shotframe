@@ -5,6 +5,7 @@ import { Scene } from "@/components/picture/scene";
 import { t } from "@/i18n";
 import { IMAGE_ACCEPT, useShotPrint } from "@/lib/pictures";
 import { annotationLabel } from "@/lib/shot/annotations";
+import { withoutHidden } from "@/lib/shot/clean";
 import { annotationColors } from "@/lib/shot/defaults";
 import { MAX_SHOTS } from "@/lib/shot/project";
 import type { Annotation, Look, Shot } from "@/lib/shot/types";
@@ -22,7 +23,7 @@ function ShotPrint({ shot, look }: { shot: Shot; look: Look }) {
   const { bgImage } = useDesk().small;
   const { image, failed } = useShotPrint(shot);
   const doc = useMemo(() => ({ ...printOf(look), annotations: shot.annotations }), [look, shot.annotations]);
-  const assets = useMemo(() => ({ image, bgImage }), [image, bgImage]);
+  const assets = useMemo(() => ({ image: image && withoutHidden(image, shot.annotations), bgImage }), [image, shot.annotations, bgImage]);
   return failed ? <X className="print-failed" aria-hidden="true" /> : <Scene doc={doc} assets={assets} />;
 }
 

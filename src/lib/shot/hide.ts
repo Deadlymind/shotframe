@@ -27,11 +27,14 @@ export function touched(r: Rect, iw: number, ih: number): Rect | null {
   return x1 - x0 >= 1 && y1 - y0 >= 1 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
 
-/** What hides something, in the order in which it is applied: blur and pixelation as the marks lie, covers last. */
-export function veilsOf(annotations: readonly Annotation[], iw: number, ih: number): Veil[] {
+/**
+ * What hides something, in the order in which it is applied: blur and pixelation as the marks lie, covers last.
+ * `more` is how many pixels go around each area as well.
+ */
+export function veilsOf(annotations: readonly Annotation[], iw: number, ih: number, more = 0): Veil[] {
   const unit = annotationUnit(iw, ih);
   const veils = annotations.filter(isRedaction).flatMap(({ type, x, y, w, h, strength, color }): Veil[] => {
-    const area = touched({ x: x * iw, y: y * ih, w: w * iw, h: h * ih }, iw, ih);
+    const area = touched({ x: x * iw - more, y: y * ih - more, w: w * iw + 2 * more, h: h * ih + 2 * more }, iw, ih);
     if (!area) return [];
     if (type === "cover") return [{ type, area, amount: 0, color }];
     return [{ type, area, amount: type === "pixelate" ? Math.max(4, strength * unit) : Math.max(2, strength * unit * 1.1), color: "" }];

@@ -183,6 +183,12 @@
 .shelf-item:has(:checked) .shelf-name {
   font-weight: 750;
 }
+@media (max-width: 1180px) {
+  .shelf-name[data-long] {
+    font-size: 14px;
+    font-stretch: 75%;
+  }
+}
 
 /* Paint mixed from the picture */
 .mix {

@@ -260,7 +260,9 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
                 <i style={{ backgroundImage: `url(${firstPicture("shelf")})`, backgroundPositionX: `${(i / (wallPresets.length - 1)) * 100}%` }} />
                 <Thumb style={preset.style} image={small} />
               </span>
-              <span className="shelf-name">{preset.name}</span>
+              <span className="shelf-name" data-long={isLong(t(preset.name)) || undefined}>
+                {preset.name}
+              </span>
             </label>
           ))}
         </fieldset>
@@ -269,6 +271,9 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
     </div>
   );
 }
+
+/** Some languages build long words. They are set narrower on a narrow shelf, so that they stay whole. */
+const isLong = (name: string): boolean => name.split(/[\s-]+/).some((word) => word.length > 13);
 
 const thumbCanvas = { mode: "custom", presetId: "", width: 1800, height: 1200 } as const;
 

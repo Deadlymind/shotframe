@@ -612,6 +612,7 @@ test("has every section on a phone, within reach of the thumb", async ({ page })
   await small();
   await item(page, "Poster").click();
   await expect.poll(async () => near(await colorAt(picture(page), 0.02, 0.5), "#ffc93c")).toBe(true);
+  await settle(page, 300);
   await shoot(page, "shotframe-phone-look");
   await section(page, "Annotations").click();
   await page.getByRole("button", { name: /^Text label/ }).click();
