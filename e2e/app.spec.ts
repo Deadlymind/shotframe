@@ -480,6 +480,15 @@ test("keeps the picture large on a phone held sideways", async ({ page }) => {
   expect(await overflow(page)).toEqual([]);
   await settle(page, 300);
   await shoot(page, "shotframe-sideways-small");
+  // The home page shows the picture and its first button without scrolling.
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/");
+  await expect(page.locator(".hang[data-hung]")).toBeVisible();
+  await expect(page.locator(".hang")).toBeInViewport({ ratio: 0.95 });
+  await expect(page.getByRole("link", { name: "Open this in the editor" })).toBeInViewport({ ratio: 0.95 });
+  expect(await overflow(page)).toEqual([]);
+  await settle(page, 300);
+  await shoot(page, "shotframe-sideways-home");
   expect(problems).toEqual([]);
 });
 

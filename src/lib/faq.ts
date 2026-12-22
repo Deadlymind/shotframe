@@ -42,7 +42,7 @@ export const topics: Topic[] = [
       },
       {
         q: "What does \"Fit to image\" do?",
-        a: "It sizes the canvas around the screenshot instead of fitting the screenshot into a fixed canvas. The screenshot is kept at its original resolution and the padding setting decides how much background surrounds it.",
+        a: "It sizes the canvas around the screenshot instead of fitting the screenshot into a fixed canvas. The screenshot keeps its original resolution, and the margin decides how much of the backdrop shows around it.",
       },
       {
         q: "Where are my own looks kept?",

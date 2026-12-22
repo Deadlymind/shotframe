@@ -73,10 +73,6 @@ function decodeWithElement(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
-export function isImageFile(file: File): boolean {
-  return file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i.test(file.name);
-}
-
 /**
  * A copy of the picture that belongs to the app. A file from the disk can no longer be read once it has
  * been moved or saved again, and undo may ask for it much later.

@@ -23,8 +23,8 @@ export function Sign({ children }: { children: string }) {
         style.fontSize = "";
         room = sign.clientWidth;
         words.selectNodeContents(sign);
-        if (width <= 760) {
-          // Two lines on a phone. Step down until the longest word and the line count fit.
+        if (width <= 560 || (width <= 760 && height > 500)) {
+          // Two lines on a phone held upright. Step down until the longest word and the line count fit.
           style.whiteSpace = "normal";
           for (let size = 18; size >= 7; size -= 0.25) {
             style.fontSize = `${size}vw`;
