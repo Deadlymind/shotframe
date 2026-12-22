@@ -360,6 +360,51 @@ test("saves a project and opens it again", async ({ page }, info) => {
   await expect(section(page, "Look")).toContainText("Poster");
 });
 
+/** Hands over an SVG of one colour without saying what kind of file it is, as some systems do. */
+async function handOver(field: Locator, name: string, color: string): Promise<void> {
+  await field.evaluate(
+    (element, [title, fill]) => {
+      const files = new DataTransfer();
+      files.items.add(new File([`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600"><rect width="900" height="600" fill="${fill}"/></svg>`], title));
+      (element as HTMLInputElement).files = files.files;
+      element.dispatchEvent(new Event("change", { bubbles: true }));
+    },
+    [name, color] as const,
+  );
+}
+
+test("replaces a screenshot and a backdrop picture, and takes every step back", async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  const field = placard(page).locator('input[type="file"]');
+  const middleIs = (color: string) => expect.poll(async () => near(await colorAt(picture(page), 0.5, 0.5), color, 2));
+  const wallIs = (color: string) => expect.poll(async () => near(await colorAt(picture(page), 0.02, 0.5), color, 2));
+
+  await section(page, "Screenshots").click();
+  await handOver(field, "Plan.svg", "#e8344a");
+  await expect(page.locator(".switcher-name")).toContainText("Plan");
+  await middleIs("#e8344a").toBe(true);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.locator(".switcher-name")).toContainText("Dashboard");
+  await middleIs("#e8344a").toBe(false);
+
+  await section(page, "Backdrop").click();
+  await placard(page).locator(".segments label", { hasText: /^Image$/ }).click();
+  await handOver(field, "Linen.svg", "#ffc93c");
+  await wallIs("#ffc93c").toBe(true);
+  await handOver(field, "Slate.svg", "#1f4d3a");
+  await wallIs("#1f4d3a").toBe(true);
+  await page.keyboard.press("ControlOrMeta+z");
+  await wallIs("#ffc93c").toBe(true);
+  await placard(page).getByRole("button", { name: "Remove background image" }).click();
+  await wallIs("#8e9bff").toBe(true);
+  await page.keyboard.press("ControlOrMeta+z");
+  await wallIs("#ffc93c").toBe(true);
+  await settle(page, 300);
+  await shoot(page, "shotframe-backdrop-picture");
+  expect(problems).toEqual([]);
+});
+
 test("keeps looks of your own", async ({ page }) => {
   await open(page);
   await section(page, "Shadow and border").click();

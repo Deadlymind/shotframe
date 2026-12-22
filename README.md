@@ -33,7 +33,7 @@ A framing shop for screenshots. Hang a plain screenshot on a painted wall, try f
 
 - The work is kept in the browser, and 120 steps can be undone.
 - A project file holds the screenshots, crops, marks and look, to go on elsewhere.
-- Every tool works with the mouse, with fingers and with the keyboard. Press `?` for the shortcuts and Ctrl+Shift+P for all commands.
+- Every tool works with the mouse, with fingers and with the keyboard. Press `?` for the shortcuts and Ctrl+K for all commands.
 - 20 languages, light and dark, and it works offline once it has been opened.
 
 ## Privacy
