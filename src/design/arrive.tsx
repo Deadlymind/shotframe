@@ -26,8 +26,8 @@ var a=new URL(location.href),asked=a.searchParams.get("look"),isNew=here==="new"
 if(asked){
 if((asked.indexOf("new")===0)!==isNew&&a.pathname!=="/"){a.pathname=a.pathname.replace(/[^/]+\\/?$/,"");location.replace(a.href);return}
 a.searchParams.delete("look");history.replaceState(history.state,"",a);
-var s=document.createElement("style"),gone=function(){s.remove()};s.textContent="${showChange}";s.setAttribute("data-design-change","");document.head.appendChild(s);
-addEventListener("pagereveal",function(e){if(e.viewTransition)e.viewTransition.finished.then(gone,gone);else gone()},{once:true})}
+if("onpagereveal"in window){var s=document.createElement("style"),gone=function(){s.remove()};s.textContent="${showChange}";s.setAttribute("data-design-change","");document.head.appendChild(s);
+addEventListener("pagereveal",function(e){if(e.viewTransition)e.viewTransition.finished.then(gone,gone);else gone()},{once:true})}}
 if(isNew){if(!chosen())document.cookie="loadout-look=new-visit;path=/;samesite=lax"}
 else{var worker=navigator.serviceWorker,clear=function(){
 if(worker)worker.getRegistrations().then(function(l){l.forEach(function(r){r.unregister()})}).catch(function(){});
@@ -53,7 +53,11 @@ window.loadoutOpenWork=true};
  */
 export const settles = (here: Design, keeps = false): string => `${settle}("${here}",${keeps});`;
 
-/** The first thing in <body>. `keeps` is for apps that store open work by themselves, so that leaving the page loses nothing. */
+/**
+ * The first thing in <head>. In <body> it comes too late: the browser may draw its first picture as soon as there
+ * is a body, and by then the page must have agreed to the picture change. `keeps` is for apps that store open work by
+ * themselves, so that leaving the page loses nothing.
+ */
 export function DesignArrives({ here, keeps = false }: { here: Design; keeps?: boolean }) {
   // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed text, nothing from outside goes in
   return <script data-keeps={keeps || undefined} dangerouslySetInnerHTML={{ __html: settles(here, keeps) }} />;

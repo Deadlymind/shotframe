@@ -1,7 +1,8 @@
 import { isHexColor } from "./color";
-import { applyStyle, CANVAS_MAX, CANVAS_MIN, defaultStyle, fonts, shadowPresets } from "./defaults";
+import { applyStyle, CANVAS_MAX, CANVAS_MIN, defaultStyle, fonts, newId, shadowPresets } from "./defaults";
 import { wornLook } from "./describe";
 import { t } from "../../i18n";
+import { fromClassic } from "../../kit/classic";
 import { frameOptions } from "./frames";
 import { patternPresets } from "./backgrounds";
 import type { CanvasSettings, Look, Style, StylePreset } from "./types";
@@ -132,7 +133,9 @@ export function wearing(look: Look, preset: StylePreset, own: readonly StylePres
 
 /** How many looks of their own a visitor can keep. */
 export const MOST_LOOKS = 60;
-const STORAGE_KEY = "shotframe:presets:v1";
+const STORAGE_KEY = "shotframe:looks:v2";
+/** Here the classic design keeps its presets. It does not know every frame and wall of this one, so this one only reads there. */
+const CLASSIC_KEY = "shotframe:presets:v1";
 
 function shaped<T>(base: T, raw: unknown): T {
   if (Array.isArray(base)) {
@@ -219,23 +222,34 @@ export function sanitizeStyle(raw: unknown): Style {
   return s;
 }
 
-export function loadUserPresets(): StylePreset[] {
+type Stored = { id: unknown; name: unknown; style: unknown };
+function storedLooks(key: string): Stored[] {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((p): p is { id: unknown; name: unknown; style: unknown } => !!p && typeof p === "object")
-      .slice(0, MOST_LOOKS)
-      .map((p, i) => ({
-        id: typeof p.id === "string" ? p.id : `user-${i}`,
-        name: typeof p.name === "string" && p.name.trim() ? p.name.slice(0, 40) : `${t("Preset")} ${i + 1}`,
-        style: sanitizeStyle(p.style),
-      }));
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+    return Array.isArray(parsed) ? parsed.filter((one): one is Stored => !!one && typeof one === "object") : [];
   } catch {
     return [];
   }
+}
+const readLook = ({ id, name, style }: Stored, index: number): StylePreset => ({
+  id: typeof id === "string" ? id : `user-${index}`,
+  name: typeof name === "string" && name.trim() ? name.slice(0, 40) : `${t("Preset")} ${index + 1}`,
+  style: sanitizeStyle(style),
+});
+
+/** The visitor's own looks, together with what they have saved in the classic design since the last time. */
+export function loadUserPresets(): StylePreset[] {
+  const own = storedLooks(STORAGE_KEY).slice(0, MOST_LOOKS).map(readLook);
+  const { news, taken } = fromClassic("looks", storedLooks(CLASSIC_KEY));
+  if (!news.length) return own;
+  const known = new Set(own.map(({ id }) => id));
+  const arrived = news.slice(0, MOST_LOOKS - own.length).map((one, index) => {
+    const look = readLook(one, own.length + index);
+    return known.has(look.id) ? { ...look, id: newId() } : look;
+  });
+  const all = [...own, ...arrived];
+  if (saveUserPresets(all)) taken();
+  return all;
 }
 
 export function saveUserPresets(presets: StylePreset[]): boolean {
@@ -247,10 +261,11 @@ export function saveUserPresets(presets: StylePreset[]): boolean {
   }
 }
 
-/** Forgets every look the visitor has saved on this device. */
+/** Forgets every look the visitor has saved on this device, in both designs. */
 export function clearUserPresets(): void {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(CLASSIC_KEY);
   } catch {
     // Without storage there is nothing to forget.
   }

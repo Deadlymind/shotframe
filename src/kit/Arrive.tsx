@@ -1,5 +1,5 @@
 // Takes over the theme of the app the visitor came from, before anything is painted.
-// Goes first in <head> or <body> of the root layout. See travel.ts for the other end.
+// Goes first in <head> of the root layout: see ../design/arrive.tsx for why not in <body>. travel.ts is the other end.
 // Settles which of the two designs this is, asks for the words of the visitor's language, and notes down what somebody does before the page is awake: see early.ts.
 import { settles } from "../design/arrive";
 import { callWords, noteEarly } from "./early";

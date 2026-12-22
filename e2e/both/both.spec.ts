@@ -2,14 +2,12 @@
 // the real web server, right before it is published: see .github/workflows/publish.yml on the branch main.
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { button, cookie, type Design, home, listen, open, other, press, shows, stored } from "./steps";
 
-type Design = "classic" | "new";
 const site = path.resolve(process.env.SITE_FOLDER ?? "../site");
-const home = process.env.SITE_URL ?? "";
 const beside = process.env.OTHER_URL ?? "";
 const languages = "en fr ar tr es de it pt nl pl ru uk hi bn id vi ja ko zh ur".split(" ");
-const other = (design: Design): Design => (design === "new" ? "classic" : "new");
 
 /** Every page of a design, by its folder. */
 function pagesOf(folder: string, at = "/"): string[] {
@@ -24,34 +22,6 @@ const inBoth = pages.new.filter((route) => pages.classic.some((one) => plain(one
 const onlyIn = (design: Design) => pages[design].filter((route) => !pages[other(design)].some((one) => plain(one) === plain(route)));
 /** The page where people work, if it is not the home page. */
 const tool = inBoth.find((route) => /^\/(editor|generator|app|lab|compress|viewer|builder|calculator|optimize|tester|bulk|merge-pdf|tools\/[^/]+)\/?$/.test(route)) ?? "/";
-
-const button = (page: Page, here: Design) => page.locator(`[data-design="${other(here)}"]`);
-const shows = (page: Page, design: Design) => expect(button(page, design).first(), `the ${design} design`).toBeAttached();
-const cookie = async (context: BrowserContext, address = home) => (await context.cookies(address)).filter(({ name }) => name === "loadout-look");
-
-/** Presses the button. In the new design it stands in the menu on a phone. */
-async function press(page: Page, here: Design): Promise<void> {
-  await shows(page, here);
-  const seen = button(page, here).filter({ visible: true }).first();
-  if (!(await seen.isVisible())) await page.getByRole("button", { name: /^menu$|^pages$|open menu/i }).first().click();
-  await seen.click();
-  await shows(page, other(here));
-  // The picture change is over, and nothing of it is left for the next page.
-  await expect(page.locator("style[data-design-change]")).toHaveCount(0);
-}
-
-/** Everything that went wrong on a page, for the end of a test. */
-function listen(page: Page): string[] {
-  const faults: string[] = [];
-  page.on("pageerror", (error) => faults.push(error.message));
-  page.on("console", (message) => {
-    if (message.type() === "error") faults.push(message.text());
-  });
-  page.on("response", (response) => {
-    if (response.status() >= 400) faults.push(`${response.status()} ${response.url()}`);
-  });
-  return faults;
-}
 
 test("a visitor sees the classic design first", async ({ page, context }) => {
   const faults = listen(page);
@@ -107,6 +77,26 @@ test("open work in the classic design is not lost", async ({ page, context }) =>
     await press(page, "classic");
     expect(context.pages()).toHaveLength(1);
   }
+});
+
+test("the new design leaves alone what the classic one has saved", async ({ page }) => {
+  const faults = listen(page);
+  await page.goto(tool);
+  await shows(page, "classic");
+  const fields = page.locator("textarea:visible, input[type=text]:visible, input:not([type]):visible, input[type=number]:visible");
+  for (const field of (await fields.all()).slice(0, 5)) if (await field.isEditable()) await field.fill("12").catch(() => undefined);
+  await page.waitForTimeout(1800);
+  const before = await stored(page);
+  await open(page, tool, "new");
+  await page.waitForTimeout(2500);
+  await page.goto("/");
+  await page.waitForTimeout(800);
+  const after = await stored(page);
+  for (const [name, value] of Object.entries(before)) expect(after[name], name).toBe(value);
+  // The classic design opens with it again, and with whatever the new one has put beside it.
+  await open(page, tool, "classic");
+  await page.waitForTimeout(1200);
+  expect(faults).toEqual([]);
 });
 
 test("the button works before the page is awake", async ({ browser }) => {

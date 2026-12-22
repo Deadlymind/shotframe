@@ -42,8 +42,17 @@
     display: inline;
   }
 }
-/* On a tablet the classic headers are full in some languages. The button takes its room from the gaps. */
-@media (min-width: 768px) and (max-width: 900px) {
+/* On a tablet the classic headers are full in some languages. The button takes its room from the gaps, from the
+   word on the language button, which phones do without as well, and from the arrows on buttons. */
+@media (min-width: 721px) and (max-width: 900px) {
+  header:has([data-design="new"]) .ld-lang {
+    min-width: 32px;
+    padding-inline: 4px;
+  }
+  header:has([data-design="new"]) .ld-lang span,
+  header:has([data-design="new"]) a > .lucide-arrow-right {
+    display: none;
+  }
   header:has([data-design="new"]) nav a {
     padding-inline: 6px;
   }

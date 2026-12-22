@@ -35,8 +35,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning className={mona.variable}>
-      <body>
+      <head>
         <Arrive />
+      </head>
+      <body>
         <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>

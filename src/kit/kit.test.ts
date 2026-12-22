@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { answers, appOf, apps, besidesOf, groups, kindsOf, originOf, takersOf } from "./apps";
+import { fromClassic, markOf } from "./classic";
 import { everyKey } from "./commands";
 import { callWords, languageOf, spoken } from "./early";
 import { readLetter, readTicket } from "./handoff";
@@ -557,6 +558,47 @@ describe("files", () => {
     expect(fileName("Take 1.WAV", "wav")).toBe("Take 1.wav");
     expect(fileName("notes.txt", "pdf")).toBe("notes.txt.pdf");
     expect(fileName("a".repeat(300), "txt").length).toBeLessThan(90);
+  });
+});
+
+describe("the saves of the classic design", () => {
+  const stored = new Map<string, string>();
+  const place = { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value) };
+  afterEach(() => {
+    stored.clear();
+    vi.unstubAllGlobals();
+  });
+  it("tells what is new or changed, until it is taken over", () => {
+    vi.stubGlobal("localStorage", place);
+    const one = { id: 1, name: "One" };
+    const two = { id: 2, name: "Two" };
+    const start = fromClassic("list", [one]);
+    expect([start.news, start.first]).toEqual([[one], true]);
+    expect(fromClassic("list", [one]).news).toEqual([one]);
+    start.taken();
+    expect(fromClassic("list", [one])).toMatchObject({ news: [], first: false });
+    const changed = { ...one, name: "Uno" };
+    const later = fromClassic("list", [changed, two]);
+    expect(later.news).toEqual([changed, two]);
+    later.taken();
+    expect(fromClassic("list", [two, changed]).news).toEqual([]);
+    expect(fromClassic("another list", [two]).first).toBe(true);
+  });
+  it("reads only", () => {
+    vi.stubGlobal("localStorage", place);
+    fromClassic("list", ["a"], String).taken();
+    expect([...stored.keys()]).toEqual(["loadout.classic.list"]);
+  });
+  it("needs no storage and minds no broken entry", () => {
+    vi.stubGlobal("localStorage", { getItem: () => "{broken", setItem: () => { throw new Error("full"); } });
+    const { news, taken } = fromClassic("list", ["a"], String);
+    taken();
+    expect(news).toEqual(["a"]);
+  });
+  it("marks two texts differently, and the same text the same", () => {
+    const texts = Array.from({ length: 20_000 }, (_, index) => `{"id":${index},"name":"Palette"}`);
+    expect(new Set(texts.map(markOf)).size).toBe(texts.length);
+    expect(markOf("שלום 👋")).toBe(markOf("שלום 👋"));
   });
 });
 
