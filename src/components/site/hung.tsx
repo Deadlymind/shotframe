@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-/** A small framed picture beside the title of a page of text. It is only there to be looked at. */
-function Hung({ askew, children }: { /** Degrees to the right. */ askew: number; children: ReactNode }) {
+/** A frame on its nail, a little askew. It is only there to be looked at. Without anything in it, the wall shows. */
+function Hung({ askew, children }: { /** Degrees to the right. */ askew: number; children?: ReactNode }) {
   return (
     <svg className="hung" style={{ rotate: `${askew}deg` }} viewBox="0 0 260 216" aria-hidden="true">
       <path d="M130 13 58 62M130 13l72 49" fill="none" stroke="#14153a" strokeWidth="2" />
@@ -10,12 +10,18 @@ function Hung({ askew, children }: { /** Degrees to the right. */ askew: number;
       <path d="M14 58v152l18-18V76z" fill="#f3f4fd" />
       <path d="M246 58v152l-18-18V76z" fill="#e6e8f6" />
       <path d="M14 210h232l-18-18H32z" fill="#d6d9ee" />
-      <path d="M32 76h196v116H32z" fill="#c9cde8" />
-      <path d="M34 79h192v111H34z" fill="#f4f4ff" />
-      {children}
+      {children ? (
+        <>
+          <path d="M32 76h196v116H32z" fill="#c9cde8" />
+          <path d="M34 79h192v111H34z" fill="#f4f4ff" />
+          {children}
+        </>
+      ) : null}
     </svg>
   );
 }
+
+export const HungNothing = () => <Hung askew={-4} />;
 
 export function HungQuestion() {
   return (

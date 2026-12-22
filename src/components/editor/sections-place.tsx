@@ -1,8 +1,9 @@
 "use client";
 import { ArrowLeftRight, RotateCcw } from "lucide-react";
-import { type CSSProperties, useDeferredValue, useMemo } from "react";
+import { type CSSProperties, type ReactNode, useDeferredValue, useMemo } from "react";
 import { Scene } from "@/components/picture/scene";
 import { CANVAS_MAX, CANVAS_MIN, canvasPresets, defaultStyle } from "@/lib/shot/defaults";
+import { computeLayout } from "@/lib/shot/geometry";
 import type { CanvasSettings, LayoutSettings } from "@/lib/shot/types";
 import { NumberField, Range } from "./controls";
 import { useDesk } from "./desk";
@@ -140,18 +141,29 @@ const outline = (width: number, height: number): CSSProperties => {
   return { width: Math.round(width * ratio), height: Math.round(height * ratio) };
 };
 
+const sized = (name: ReactNode, width: number, height: number) => (
+  <>
+    {name}{" "}
+    <span className="num quiet" dir="ltr" data-user-content="">
+      {width} × {height}
+    </span>
+  </>
+);
+
 export function CanvasShelf() {
-  const { look, layout, dress } = useDesk();
+  const { look, doc, layout, assets, dress } = useDesk();
   const { canvas } = look;
+  const { image } = assets;
+  const fitted = useMemo(() => computeLayout({ ...doc, canvas: { ...doc.canvas, mode: "fit" } }, image), [doc, image]);
   const put = (next: Partial<CanvasSettings>) => dress("canvas", next);
   return (
     <>
       <Row name="Your own size">
-        <Item row="canvas" name="Fit to image" className="outline-box" checked={canvas.mode === "fit"} onPick={() => put({ mode: "fit" })}>
-          <i className="outline-fit" />
+        <Item row="canvas" name={sized(<span>Fit to image</span>, fitted.W, fitted.H)} className="outline-box" checked={canvas.mode === "fit"} onPick={() => put({ mode: "fit" })}>
+          <i className="outline-fit" style={outline(fitted.W, fitted.H)} />
         </Item>
         {canvas.mode === "custom" ? (
-          <Item row="canvas" name="Custom" className="outline-box" checked onPick={() => undefined}>
+          <Item row="canvas" name={sized(<span>Custom</span>, layout.W, layout.H)} className="outline-box" checked onPick={() => undefined}>
             <i style={outline(layout.W, layout.H)} />
           </Item>
         ) : null}
@@ -164,14 +176,7 @@ export function CanvasShelf() {
               <Item
                 key={id}
                 row="canvas"
-                name={
-                  <>
-                    <span translate={group.id === "ratio" ? "no" : undefined}>{label}</span>{" "}
-                    <span className="num quiet" dir="ltr">
-                      {width} × {height}
-                    </span>
-                  </>
-                }
+                name={sized(<span translate={group.id === "ratio" ? "no" : undefined}>{label}</span>, width, height)}
                 className="outline-box"
                 checked={canvas.mode === "preset" && canvas.presetId === id}
                 onPick={() => put({ mode: "preset", presetId: id, width, height })}

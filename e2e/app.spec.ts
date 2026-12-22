@@ -297,7 +297,7 @@ test("keeps looks of your own", async ({ page }) => {
 
 test("copies the picture to the clipboard and takes one from there", async ({ page }) => {
   await open(page);
-  await page.keyboard.press("ControlOrMeta+Shift+c");
+  await page.getByRole("button", { name: "Copy image" }).click();
   await expect(page.getByText("Copied a 3840 × 2160 PNG to the clipboard")).toBeVisible();
   await page.getByRole("button", { name: "Add screenshots" }).first().click();
   await shoot(page, "shotframe-add");
@@ -367,7 +367,14 @@ test("has every section on a phone, within reach of the thumb", async ({ page })
   await expect(section(page, "Look")).toBeVisible();
   await expect.poll(async () => near(await colorAt(picture(page), 0.02, 0.5), "#ffc93c")).toBe(true);
   await page.getByRole("button", { name: "Export options" }).click();
+  const square = page.getByRole("checkbox", { name: /Square post/ });
+  await expect(square).toBeHidden();
   await shoot(page, "shotframe-phone-export");
+  await page.locator("summary", { hasText: "Sizes" }).click();
+  await square.check();
+  await expect(page.getByRole("dialog", { name: "Export options" }).getByRole("button", { name: "Export 2 pictures" })).toBeVisible();
+  await shoot(page, "shotframe-phone-sizes");
+  await square.uncheck();
   await page.keyboard.press("Escape");
   const download = await exported(page, () => page.getByRole("button", { name: "Export", exact: true }).click());
   expect(pngSize(await bytesOf(download)).width).toBe(3840);

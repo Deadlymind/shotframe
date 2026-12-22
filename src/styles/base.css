@@ -413,28 +413,30 @@ a:hover {
   border-inline-start: 0;
 }
 
+/* The lines between the choices are the ground that shows through, so a second row has them too. */
 .segments {
   display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
   border: 2px solid var(--ink);
-  background: var(--paper);
+  background: var(--ink);
 }
 .segments label {
   position: relative;
-  flex: 1;
+  flex: 1 1 auto;
   display: grid;
+  background: var(--paper);
   cursor: pointer;
-}
-.segments label + label {
-  border-inline-start: 2px solid var(--ink);
 }
 .segments span {
   display: grid;
   place-items: center;
   min-height: 44px;
-  padding: 6px 18px;
+  padding: 6px 14px;
   font-weight: 600;
   line-height: 1.2;
   text-align: center;
+  white-space: nowrap;
 }
 .segments label:hover span {
   background: var(--field);

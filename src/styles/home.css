@@ -42,7 +42,7 @@
 .shop-room {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(230px, 0.95fr) minmax(0, 2.4fr) minmax(230px, 1fr);
+  grid-template-columns: minmax(272px, 0.95fr) minmax(0, 2.4fr) minmax(230px, 1fr);
   column-gap: clamp(12px, 2vw, 36px);
   align-items: end;
 }
@@ -159,9 +159,12 @@
 .shelf-item:hover .shelf-frame {
   outline-width: 2px;
 }
+/* A long name may use the gap to the next frame. */
 .shelf-name {
+  margin-inline-end: -16px;
   font-size: 15px;
   font-weight: 550;
+  font-stretch: 95%;
   line-height: 1.2;
 }
 .shelf-item:has(:checked) .shelf-name {

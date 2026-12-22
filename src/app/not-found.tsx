@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HungNothing } from "@/components/site/hung";
 import { SiteHeader, SkipLink } from "@/components/site/site-header";
 
 export const metadata = {
@@ -14,7 +15,7 @@ export default function NotFound() {
       <div className="lost on-wall">
         <SiteHeader />
         <main id="main">
-          <div className="lost-frame" aria-hidden="true" />
+          <HungNothing />
           <div className="lost-words">
             <h1>Nothing hangs here</h1>
             <p>This page could not be found. The link may be broken, or the page may have moved.</p>

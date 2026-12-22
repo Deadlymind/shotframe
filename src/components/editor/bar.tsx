@@ -1,5 +1,5 @@
 "use client";
-import { ChevronDown, ChevronLeft, ChevronRight, CircleStop, ClipboardPaste, Download, FolderOpen, Images, ImagePlus, ListRestart, Package, Redo2, Save, Undo2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleStop, ClipboardCopy, ClipboardPaste, Download, FolderOpen, Images, ImagePlus, ListRestart, Package, Redo2, Save, Undo2 } from "lucide-react";
 import { closeFlyout, Flyout } from "@/components/site/flyout";
 import { t } from "@/i18n";
 import { PROJECT_ENDING } from "@/lib/shot/project";
@@ -138,7 +138,7 @@ function Switcher() {
 export function Bar({ exporter, onPick }: { exporter: Exporter; onPick: () => void }) {
   useLocale();
   const { undo, redo, canUndo, canRedo } = useDesk();
-  const { options, running, stop, start, ready, count } = exporter;
+  const { options, running, stop, start, copyImage, ready, tooLarge, count } = exporter;
   return (
     <div className="bar" role="group" aria-label="Work">
       <AddMenu onPick={onPick} />
@@ -150,6 +150,9 @@ export function Bar({ exporter, onPick }: { exporter: Exporter; onPick: () => vo
         <Redo2 size={20} aria-hidden="true" className="flips" />
       </button>
       <Switcher />
+      <button type="button" className="btn bar-copy" aria-label="Copy image" title="Copy image" disabled={!ready || tooLarge || running !== null} onClick={() => void copyImage()}>
+        <ClipboardCopy size={20} aria-hidden="true" />
+      </button>
       <div className="bar-export">
         {running ? (
           <button type="button" className="btn btn-main" onClick={stop}>

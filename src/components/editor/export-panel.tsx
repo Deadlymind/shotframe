@@ -2,10 +2,10 @@
 import { ClipboardCopy, Download } from "lucide-react";
 import { useId } from "react";
 import { closeFlyout } from "@/components/site/flyout";
-import { plural } from "@/i18n";
+import { locale, plural, t } from "@/i18n";
 import { SendMenu } from "@/kit";
 import { AS_SET, formats, scales, sizesToPick } from "@/lib/export-options";
-import { useMounted } from "@/lib/hooks";
+import { useMedia, useMounted } from "@/lib/hooks";
 import { formatInfo } from "@/lib/shot/export";
 import { useLocale } from "@/use-locale";
 import { Range, Segments } from "./controls";
@@ -26,6 +26,19 @@ export function ExportPanel({ exporter }: { exporter: Exporter }) {
   const awake = useMounted();
   const clear = look.background.kind === "transparent";
   const blocked = !ready || running !== null;
+  // On a phone the format would be far below eleven sizes, so they fold away and say what is ticked.
+  const narrow = useMedia("(max-width: 899px)");
+  const own = look.canvas.mode === "fit" ? "" : sizeText({ width: layout.W, height: layout.H });
+  const ticked = [...(sizes.includes(AS_SET) ? ["As on the wall"] : []), ...sizesToPick.filter(({ id }) => sizes.includes(id)).map(({ label }) => label)].map((label) => t(label));
+  const list = [{ id: AS_SET, label: "As on the wall", px: own }, ...sizesToPick.map(({ id, label, width, height }) => ({ id, label, px: sizeText({ width, height }) }))].map(({ id, label, px }) => (
+    <label key={id} className="check">
+      <input type="checkbox" checked={sizes.includes(id)} onChange={() => toggleSize(id)} />
+      <span>{label}</span>
+      <span className="num quiet" dir="ltr" data-user-content="">
+        {px}
+      </span>
+    </label>
+  ));
   return (
     <div className="export">
       <h2 id={title}>Export</h2>
@@ -40,25 +53,23 @@ export function ExportPanel({ exporter }: { exporter: Exporter }) {
           onChange={(id) => setAll(id === "all")}
         />
       ) : null}
-      <fieldset className="field export-sizes">
-        <legend>Sizes</legend>
-        <label className="check">
-          <input type="checkbox" checked={sizes.includes(AS_SET)} onChange={() => toggleSize(AS_SET)} />
-          <span>As on the wall</span>
-          <span className="num quiet" dir="ltr" data-user-content="">
-            {look.canvas.mode === "fit" ? "" : sizeText({ width: layout.W, height: layout.H })}
-          </span>
-        </label>
-        {sizesToPick.map(({ id, label, width, height }) => (
-          <label key={id} className="check">
-            <input type="checkbox" checked={sizes.includes(id)} onChange={() => toggleSize(id)} />
-            <span>{label}</span>
-            <span className="num quiet" dir="ltr" data-user-content="">
-              {width} × {height}
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      {narrow ? (
+        <details className="export-sizes">
+          <summary>
+            <b>Sizes</b>
+            <span data-user-content="">{new Intl.ListFormat(locale(), { type: "unit" }).format(ticked)}</span>
+          </summary>
+          <fieldset className="field">
+            <legend className="unseen">Sizes</legend>
+            {list}
+          </fieldset>
+        </details>
+      ) : (
+        <fieldset className="field export-sizes">
+          <legend>Sizes</legend>
+          {list}
+        </fieldset>
+      )}
       <div className="export-file">
         <Segments label="File format" value={options.format} options={formats.map((id) => ({ id, name: formatInfo[id].label }))} onChange={(format) => setOptions({ format })} />
         <Segments label="Export scale" value={String(options.scale)} options={scales.map((scale) => ({ id: String(scale), name: `${scale}x` }))} onChange={(scale) => setOptions({ scale: Number(scale) })} />
