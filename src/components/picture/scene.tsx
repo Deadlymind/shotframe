@@ -5,6 +5,9 @@ import { computeLayout } from "@/lib/shot/geometry";
 import { createRenderCache, renderScene } from "@/lib/shot/render";
 import type { Assets, Doc } from "@/lib/shot/types";
 
+/** Seen from close up, a picture is drawn with this many pixels and stretched from there on. */
+const MOST_PIXELS = 8_000_000;
+
 /** Canvas units across a picture that fills its box. Frames, mats and shadows keep the size they have in a real export. */
 const ACROSS = 1920;
 
@@ -39,6 +42,7 @@ export function Scene({ doc, assets, fill = false, className, label, first, onDr
   const [drawn, setDrawn] = useState(false);
   const { image, bgImage } = assets;
   const tell = useRef(onDrawn);
+  const last = useRef<unknown[]>([]);
   useEffect(() => {
     tell.current = onDrawn;
   });
@@ -46,12 +50,21 @@ export function Scene({ doc, assets, fill = false, className, label, first, onDr
   useEffect(() => {
     const target = canvas.current;
     if (!target || !doc || !image || w < 1 || h < 1) return;
-    const frame = requestAnimationFrame(() => {
+    const shown = [doc, image, bgImage, fonts];
+    const draw = () => {
       const sized = fill ? filling(doc, w, h) : doc;
-      renderScene(target, sized, { image, bgImage }, (w * pixelRatio()) / computeLayout(sized, image).W, { cache });
+      const { W, H } = computeLayout(sized, image);
+      renderScene(target, sized, { image, bgImage }, Math.min((w * pixelRatio()) / W, Math.sqrt(MOST_PIXELS / (W * H))), { cache });
+      last.current = shown;
       setDrawn(true);
       tell.current?.();
-    });
+    };
+    // While somebody zooms only the size changes. The drawing is stretched until that is over.
+    if (!fill && shown.every((one, i) => one === last.current[i])) {
+      const wait = setTimeout(draw, 90);
+      return () => clearTimeout(wait);
+    }
+    const frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, [doc, image, bgImage, fill, w, h, cache, fonts]);
 

@@ -326,6 +326,7 @@ body:has(.room) .k-toasts {
   place-items: center;
   padding-block: var(--top) var(--foot);
   padding-inline: var(--start) var(--end);
+  touch-action: none;
 }
 .floor[data-card] .stage {
   --end: calc(var(--card) + 52px);
@@ -339,8 +340,23 @@ body:has(.room) .k-toasts {
 [data-kept] .stage > .first {
   display: none;
 }
+.window {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: inherit;
+  pointer-events: none;
+}
+/* From close up the picture fills the wall, down to the line with its size. */
+.stage[data-near] .window {
+  overflow: clip;
+  clip-path: inset(0 0 calc(var(--foot) - 4px) 0);
+}
 .sheet {
   position: relative;
+  pointer-events: auto;
 }
 .sheet[data-clear][data-drawn] {
   background: repeating-conic-gradient(#ffffff 0 25%, #dcdee9 0 50%) 0 0 / 22px 22px;
@@ -399,16 +415,29 @@ body:has(.room) .k-toasts {
   opacity: 0.75;
   pointer-events: none;
 }
+/* As large as what is seen of the picture */
+.below {
+  position: relative;
+  pointer-events: none;
+}
+/* Below a narrow picture it is wider than that, but never wider than the room. */
 .sheet-note {
+  --least: 260px;
   position: absolute;
-  inset-block-start: calc(100% + 11px);
-  inset-inline: 26px;
+  top: calc(100% + 6px);
+  left: 50%;
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 4px 24px;
+  width: max(100% - 52px, min(var(--least), var(--room)));
+  translate: -50%;
   font-size: 14px;
   line-height: 1.3;
   white-space: nowrap;
+}
+.sheet-note:has(.sheet-hint) {
+  --least: 520px;
 }
 .sheet-note > span {
   flex: none;
@@ -419,6 +448,34 @@ body:has(.room) .k-toasts {
   text-align: end;
   text-wrap: balance;
   white-space: normal;
+}
+.zoom {
+  display: flex;
+  margin-inline-end: -8px;
+  pointer-events: auto;
+}
+.zoom button {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.zoom .num {
+  min-width: 44px;
+}
+.zoom button:not([aria-disabled]):hover {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.zoom [aria-disabled] {
+  cursor: default;
+}
+.zoom [aria-disabled] svg {
+  opacity: 0.45;
 }
 .stage-failed {
   position: absolute;
@@ -1275,16 +1332,20 @@ body:has(.room) .k-toasts {
   .stage,
   .floor[data-card] .stage {
     --top: 22px;
-    --foot: 32px;
+    --foot: 36px;
     --start: 22px;
     --end: 22px;
   }
   .sheet-note {
-    inset-block-start: calc(100% + 8px);
-    inset-inline: 22px;
+    top: calc(100% - 5px);
+    width: max(100% - 40px, min(260px, var(--room)));
   }
   .sheet-hint {
     display: none;
+  }
+  .zoom button {
+    min-width: 44px;
+    height: 44px;
   }
   .board {
     grid-row: 4;
@@ -1431,6 +1492,9 @@ body:has(.room) .k-toasts {
   }
 }
 @media (max-width: 520px) {
+  .sheet-note bdi {
+    display: none;
+  }
   .bar :is(.bar-add, .bar-project, .icon-button) {
     width: 42px;
   }

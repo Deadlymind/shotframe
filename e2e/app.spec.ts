@@ -35,6 +35,25 @@ async function colorAt(canvas: Locator, x: number, y: number): Promise<number[]>
   );
 }
 
+type Box = { x: number; y: number; width: number; height: number };
+/** Where the pixels of a colour lie, in fractions of the canvas. Null when there are none. */
+async function placeOf(canvas: Locator, color: [number, number, number]): Promise<Box | null> {
+  return canvas.evaluate((element, wanted) => {
+    const { width, height } = element as HTMLCanvasElement;
+    const ctx = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
+    ctx?.drawImage(element as HTMLCanvasElement, 0, 0);
+    const { data } = ctx?.getImageData(0, 0, width, height) ?? new ImageData(1, 1);
+    let [left, top, right, bottom] = [width, height, -1, -1];
+    for (let i = 0; i < data.length; i += 4) {
+      if (wanted.some((value, at) => Math.abs(data[i + at] - value) > 24)) continue;
+      const x = (i / 4) % width;
+      const y = Math.floor(i / 4 / width);
+      [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
+    }
+    return right < 0 ? null : { x: left / width, y: top / height, width: (right - left) / width, height: (bottom - top) / height };
+  }, color);
+}
+
 const near = (found: number[], hex: string, by = 6) => [1, 3, 5].every((at, i) => Math.abs(found[i] - Number.parseInt(hex.slice(at, at + 2), 16)) <= by);
 
 async function bytesOf(download: Download): Promise<Buffer> {
@@ -180,6 +199,69 @@ test("draws marks with the mouse and really covers what is below", async ({ page
   await expect(section(page, "Annotations")).toContainText("3 marks");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(section(page, "Annotations")).toContainText("4 marks");
+  expect(problems).toEqual([]);
+});
+
+test("looks closer to hide one small word exactly", async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  const red: [number, number, number] = [180, 20, 20];
+  const isWord = (x: number, y: number) => x >= 880 && x < 940 && y >= 300 && y < 316;
+  await page.locator('input[type="file"][multiple]').setInputFiles([png(1200, 800, (x, y) => (isWord(x, y) ? [180, 20, 20, 255] : [255, 255, 255, 255]), "Invoice.png")]);
+  await expect(page.locator(".switcher-name")).toContainText("Invoice");
+  await expect.poll(() => placeOf(picture(page), red)).not.toBeNull();
+  const word = await placeOf(picture(page), red);
+  const whole = await stage(page).boundingBox();
+  if (!word || !whole) throw new Error("The word is nowhere.");
+  const level = page.locator(".zoom .num");
+  const percent = async () => Number.parseInt(await level.innerText(), 10);
+  const first = await percent();
+
+  // Ctrl and the wheel look closer at what is under the pointer, and leave it there.
+  const at = { x: whole.x + (word.x + word.width / 2) * whole.width, y: whole.y + (word.y + word.height / 2) * whole.height };
+  await page.mouse.move(at.x, at.y);
+  await page.keyboard.down("Control");
+  for (let i = 0; i < 5; i += 1) await page.mouse.wheel(0, -120);
+  await page.keyboard.up("Control");
+  await expect.poll(percent).toBeGreaterThan(first * 3);
+  await settle(page, 400);
+  const close = await stage(page).boundingBox();
+  if (!close) throw new Error("The picture is gone.");
+  expect(Math.abs(close.x + (word.x + word.width / 2) * close.width - at.x)).toBeLessThan(2.5);
+  expect(Math.abs(close.y + (word.y + word.height / 2) * close.height - at.y)).toBeLessThan(2.5);
+
+  // Now it is large enough to be covered to the pixel.
+  await page.keyboard.press("x");
+  const [w, h] = [(word.width * close.width) / 2 + 3, (word.height * close.height) / 2 + 3];
+  await page.mouse.move(at.x - w, at.y - h);
+  await page.mouse.down();
+  await page.mouse.move(at.x, at.y, { steps: 3 });
+  await page.mouse.move(at.x + w, at.y + h, { steps: 3 });
+  await shoot(page, "shotframe-closer");
+  await page.mouse.up();
+  await expect(placard(page).getByRole("heading", { name: "Cover", exact: true })).toBeVisible();
+  await page.keyboard.press("0");
+  await expect.poll(percent).toBe(first);
+  await expect.poll(() => placeOf(picture(page), red)).toBeNull();
+  const cover = await placeOf(picture(page), [20, 21, 58]);
+  expect(cover?.width).toBeLessThan(word.width * 1.35);
+  expect(cover?.x).toBeGreaterThan(word.x - word.width * 0.2);
+
+  // The keys and the buttons do the same, and dragging moves what is seen instead of the picture on its wall.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("+");
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(percent).toBeGreaterThan(first * 2);
+  const before = await stage(page).boundingBox();
+  await page.mouse.move(at.x - 60, at.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(at.x - 100, at.y + 60, { steps: 4 });
+  await page.mouse.up();
+  const after = await stage(page).boundingBox();
+  expect(Math.round((after?.x ?? 0) - (before?.x ?? 0))).toBe(-40);
+  await expect(section(page, "Position")).toContainText("Straight");
+  await page.getByTitle("Show the whole picture").click();
+  await expect.poll(percent).toBe(first);
   expect(problems).toEqual([]);
 });
 
@@ -379,6 +461,33 @@ test("has every section on a phone, within reach of the thumb", async ({ page })
   const download = await exported(page, () => page.getByRole("button", { name: "Export", exact: true }).click());
   expect(pngSize(await bytesOf(download)).width).toBe(3840);
   expect(problems).toEqual([]);
+});
+
+test.describe("with two fingers", () => {
+  test.use({ hasTouch: true, viewport: sizes.phone });
+
+  test("looks closer on a phone", async ({ page }) => {
+    await open(page);
+    const box = await stage(page).boundingBox();
+    if (!box) throw new Error("There is no picture.");
+    const level = page.locator(".zoom .num");
+    const percent = async () => Number.parseInt(await level.innerText(), 10);
+    const first = await percent();
+    const fingers = await page.context().newCDPSession(page);
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...points: number[]) =>
+      fingers.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((by, id) => ({ x: x + by, y, id })) });
+    await touch("touchStart", -30);
+    await touch("touchStart", -30, 30);
+    for (const by of [45, 60, 75, 90]) await touch("touchMove", -by, by);
+    await touch("touchEnd");
+    await expect.poll(percent).toBeGreaterThan(first * 2.5);
+    await settle(page, 400);
+    await shoot(page, "shotframe-phone-closer");
+    await expect(section(page, "Position")).toContainText("Straight");
+    await level.tap();
+    await expect.poll(percent).toBe(first);
+  });
 });
 
 test("frames the picture on the home page with the keys alone and takes it to the editor", async ({ page }) => {

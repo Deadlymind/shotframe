@@ -1,24 +1,26 @@
 "use client";
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, useMemo, useRef, useState } from "react";
 import { Scene } from "@/components/picture/scene";
 import { t } from "@/i18n";
-import { onlySample } from "@/lib/bench";
 import { firstPicture } from "@/lib/first";
 import { useMounted, useSize } from "@/lib/hooks";
 import { annBounds, annHandles, annotationAt, defaultAnnotationAt, evenly, type HandleId, hitTest, isBox, moveAnnotation, nudgeSize, resizeAnnotation } from "@/lib/shot/annotations";
 import { createAnnotation } from "@/lib/shot/defaults";
-import { canvasName } from "@/lib/shot/describe";
-import { canvasToImage, imageToCanvas } from "@/lib/shot/geometry";
+import { canvasToImage, clamp, imageToCanvas } from "@/lib/shot/geometry";
 import type { Annotation, Point } from "@/lib/shot/types";
+import type { View } from "@/lib/view";
 import { useDesk } from "./desk";
 import { Grips } from "./grips";
+import { StageNote } from "./stage-note";
 import { shotTitle } from "./use-actions";
+import { useView } from "./use-view";
 
 type Drag =
   | { kind: "make"; id: string; made: Annotation; start: Annotation; from: Point; client: Point; moved: boolean }
   | { kind: "move"; id: string; from: Point; client: Point; moved: boolean }
   | { kind: "size"; id: string; start: Annotation; handle: HandleId; client: Point; moved: boolean }
-  | { kind: "pan"; from: Point; client: Point; moved: boolean };
+  | { kind: "pan"; from: Point; client: Point; moved: boolean }
+  | { kind: "look"; from: View; client: Point; moved: boolean };
 
 const cursors: Record<HandleId, string> = {
   nw: "nwse-resize",
@@ -35,11 +37,9 @@ const cursors: Record<HandleId, string> = {
   source: "move",
 };
 
-const hold = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value));
+const hold = (value: number, limit: number) => clamp(value, -limit, limit);
 /** A picture that is almost in the middle goes there. */
 const settle = (value: number) => (Math.abs(value) < 0.6 ? 0 : Math.round(value * 10) / 10);
-/** Larger than this the picture would only get blurry. */
-const LARGEST = 1.25;
 
 /** The picture on the wall, with everything that can be done to it by hand. */
 export function Stage() {
@@ -55,7 +55,14 @@ export function Stage() {
   // Only a page that comes from the server has a picture that was made earlier. After a click on a link, the work is there at once.
   const awake = useMounted();
   const [stands] = useState(!awake);
-  const zoom = room.w > 1 && room.h > 1 ? Math.max(0.02, Math.min(room.w / W, room.h / H, LARGEST)) : 0;
+  const giveUp = () => {
+    drag.current = null;
+    setHeld(null);
+    desk.cancel();
+  };
+  const look = useView({ wall, sheet, room, canvas: { w: W, h: H }, about: shot.id, whole: desk.away, onPinch: giveUp });
+  const { zoom, view } = look;
+  const [width, height] = [Math.floor(W * zoom), Math.floor(H * zoom)];
 
   const shown = held ? (doc.annotations.find(({ id }) => id === held) ?? null) : selected;
   const outline = useMemo(() => {
@@ -101,12 +108,18 @@ export function Stage() {
   };
 
   const press = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !event.isPrimary || !assets.image) return;
+    // The middle button moves the view, with any tool in hand.
+    const wheel = event.button === 1 && look.near;
+    if ((event.button !== 0 && !wheel) || !event.isPrimary || !assets.image) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.focus({ preventScroll: true });
     const canvas = canvasPoint(event);
     const p = canvasToImage(layout, canvas.x, canvas.y);
     const client = { x: event.clientX, y: event.clientY };
+    if (wheel) {
+      drag.current = { kind: "look", from: view, client, moved: false };
+      return;
+    }
     if (tool !== "select") {
       const start = createAnnotation(tool, p.x, p.y, desk.color, shot.annotations);
       drag.current = { kind: "make", id: start.id, made: start, start, from: p, client, moved: false };
@@ -119,7 +132,7 @@ export function Stage() {
     else if (hit && "mark" in hit) {
       drag.current = { kind: "move", id: hit.mark.id, from: p, client, moved: false };
       setHeld(hit.mark.id);
-    } else drag.current = { kind: "pan", from: canvas, client, moved: false };
+    } else drag.current = look.near ? { kind: "look", from: view, client, moved: false } : { kind: "pan", from: canvas, client, moved: false };
   };
 
   const pull = (event: PointerEvent<HTMLDivElement>) => {
@@ -133,6 +146,11 @@ export function Stage() {
     }
     if (!now.moved && Math.hypot(event.clientX - now.client.x, event.clientY - now.client.y) < 4) return;
     now.moved = true;
+    if (now.kind === "look") {
+      event.currentTarget.style.cursor = "grabbing";
+      look.shift({ x: event.clientX - now.client.x, y: event.clientY - now.client.y }, now.from);
+      return;
+    }
     if (now.kind === "pan") {
       const { x, y } = { x: ((canvas.x - now.from.x) / W) * 100, y: ((canvas.y - now.from.y) / H) * 100 };
       event.currentTarget.style.cursor = "grabbing";
@@ -181,6 +199,10 @@ export function Stage() {
       finish(placed);
       return;
     }
+    if (now.kind === "look") {
+      if (!now.moved) desk.select(null);
+      return;
+    }
     if (now.moved) desk.commit();
     desk.select(now.kind === "pan" ? null : now.id);
   };
@@ -189,19 +211,23 @@ export function Stage() {
     if (!assets.image || event.ctrlKey || event.metaKey) return;
     if (event.key === "Escape" && drag.current) {
       event.preventDefault();
-      drag.current = null;
-      setHeld(null);
-      desk.cancel();
+      giveUp();
       return;
     }
     if (event.key === "Enter" && tool !== "select") {
       event.preventDefault();
-      finish(defaultAnnotationAt(tool, tool === "text" ? 0.42 : 0.5, tool === "text" ? 0.46 : 0.5, desk.color, shot.annotations, iw, ih));
+      const seen = look.near ? canvasToImage(layout, W * view.x, H * view.y) : tool === "text" ? { x: 0.42, y: 0.46 } : { x: 0.5, y: 0.5 };
+      finish(defaultAnnotationAt(tool, clamp(seen.x, 0.04, 0.96), clamp(seen.y, 0.04, 0.96), desk.color, shot.annotations, iw, ih));
       return;
     }
     const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!way) return;
     event.preventDefault();
+    if (!selected && look.near) {
+      const step = event.shiftKey ? -240 : -60;
+      look.shift({ x: way[0] * step, y: way[1] * step });
+      return;
+    }
     if (!selected) {
       const step = event.shiftKey ? 2.5 : 0.5;
       desk.dress("layout", { x: hold(desk.look.layout.x + way[0] * step, 60), y: hold(desk.look.layout.y + way[1] * step, 60) }, "arrow keys");
@@ -212,11 +238,15 @@ export function Stage() {
     desk.draw((marks) => marks.map((mark) => (mark.id === selected.id ? change(mark, way[0] * step, way[1] * step) : mark)), `${event.altKey ? "size" : "move"} ${selected.id}`);
   };
 
-  const enter = (event: MouseEvent) => {
+  /** A second click opens a text, and looks closer where there is no mark. */
+  const twice = (event: MouseEvent) => {
     const canvas = canvasPoint(event);
     const p = canvasToImage(layout, canvas.x, canvas.y);
     const mark = annotationAt(doc.annotations, { x: p.x * iw, y: p.y * ih }, iw, ih, 6 / Math.max(0.001, zoom * layout.k * layout.s));
     if (mark?.type === "text") desk.write(mark.id);
+    else if (mark || tool !== "select") return;
+    else if (look.near) look.showWhole();
+    else look.step(3, { x: event.clientX, y: event.clientY });
   };
 
   const reach = zoom ? 6 / zoom : 0;
@@ -224,65 +254,59 @@ export function Stage() {
     <div
       ref={wall}
       className="stage"
+      data-near={look.near || undefined}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) desk.select(null);
       }}
+      {...look.fingers}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- it stands in until the first drawing and is already small */}
       {drawn || !stands ? null : <img className="first" src={firstPicture("editor")} alt="" fetchPriority="high" />}
       {desk.opened && zoom ? (
-        <div
-          ref={sheet}
-          className="sheet"
-          data-clear={doc.background.kind === "transparent" || undefined}
-          data-drawn={drawn || undefined}
-          style={{ width: Math.floor(W * zoom), height: Math.floor(H * zoom) }}
-        >
-          <div
-            role="application"
-            tabIndex={0}
-            className="sheet-hand"
-            aria-label="Your picture. With a tool in hand, Enter adds a mark in the middle. The arrow keys move the chosen mark, Alt with an arrow key changes its size, Delete removes it."
-            onPointerDown={press}
-            onPointerMove={pull}
-            onPointerUp={release}
-            onPointerCancel={release}
-            onDoubleClick={enter}
-            onKeyDown={type}
-          >
-            <Scene doc={doc} assets={assets} label={t("{name}, framed", { name: shotTitle(shot) })} onDrawn={() => setDrawn(true)} />
-            {outline ? (
-              <svg className="outline" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-                {outline.line ? (
-                  <>
-                    <polygon points={outline.line} />
-                    <polygon points={outline.line} data-dashed={outline.dashed || undefined} />
-                  </>
+        <>
+          <div className="window">
+            <div
+              ref={sheet}
+              className="sheet"
+              data-clear={doc.background.kind === "transparent" || undefined}
+              data-drawn={drawn || undefined}
+              style={{ width, height, translate: `${Math.round((0.5 - view.x) * width)}px ${Math.round((0.5 - view.y) * height)}px` }}
+            >
+              <div
+                role="application"
+                tabIndex={0}
+                className="sheet-hand"
+                aria-label="Your picture. With a tool in hand, Enter adds a mark in the middle. The arrow keys move the chosen mark, Alt with an arrow key changes its size, Delete removes it."
+                onPointerDown={press}
+                onPointerMove={pull}
+                onPointerUp={release}
+                onPointerCancel={release}
+                onDoubleClick={twice}
+                onKeyDown={type}
+              >
+                <Scene doc={doc} assets={assets} label={t("{name}, framed", { name: shotTitle(shot) })} onDrawn={() => setDrawn(true)} />
+                {outline ? (
+                  <svg className="outline" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+                    {outline.line ? (
+                      <>
+                        <polygon points={outline.line} />
+                        <polygon points={outline.line} data-dashed={outline.dashed || undefined} />
+                      </>
+                    ) : null}
+                    {outline.handles.map(({ id, x, y }) => (
+                      <rect key={id} x={x - reach} y={y - reach} width={reach * 2} height={reach * 2} />
+                    ))}
+                  </svg>
                 ) : null}
-                {outline.handles.map(({ id, x, y }) => (
-                  <rect key={id} x={x - reach} y={y - reach} width={reach * 2} height={reach * 2} />
-                ))}
-              </svg>
-            ) : null}
+              </div>
+              {tool === "select" && !shown ? <Grips zoom={zoom} /> : null}
+              <CropMarks />
+            </div>
           </div>
-          {tool === "select" && !shown ? <Grips zoom={zoom} /> : null}
-          <CropMarks />
-          <p className="sheet-note" data-user-content="">
-            <span>
-              {doc.canvas.mode === "preset" ? <bdi>{t(canvasName(doc.canvas))}</bdi> : null}{" "}
-              <span className="num" dir="ltr">
-                {W} × {H}
-              </span>
-            </span>
-            {onlySample(desk.bench) ? (
-              <span className="sheet-hint">{t("This one is made up. Paste, drop or add your own screenshot.")}</span>
-            ) : (
-              <span className="num" dir="ltr">
-                {Math.round(zoom * 100)}%
-              </span>
-            )}
-          </p>
-        </div>
+          <div className="below" style={{ width: Math.min(width, room.w), height: Math.min(height, room.h), "--room": `${room.w}px` } as CSSProperties}>
+            <StageNote look={look} />
+          </div>
+        </>
       ) : null}
       {desk.failed ? (
         <p className="stage-failed" role="alert">

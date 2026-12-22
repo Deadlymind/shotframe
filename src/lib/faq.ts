@@ -85,6 +85,10 @@ export const topics: Topic[] = [
         a: "Yes, the exported image has new pixels in that place and the original ones are not in the file. But the shapes of blurred or pixelated letters can sometimes still be guessed. For passwords, keys and names use Cover, which paints one solid colour. The filling of a rectangle is translucent and hides nothing.",
       },
       {
+        q: "How do I hide something very small?",
+        a: "Look closer first: press the plus key, use the buttons below the picture, turn the mouse wheel while you hold Ctrl, or spread two fingers. Then drag over the words. Press 0 to see the whole picture again. How close you look changes nothing in the exported file.",
+      },
+      {
         q: "What happens to my work when I close the tab?",
         a: "Your browser keeps it on this device: the screenshots, the look and all marks. The editor opens with it the next time. You can also save it as a project file, or delete it on the privacy page. Undo reaches back 120 steps, until you close the tab.",
       },
