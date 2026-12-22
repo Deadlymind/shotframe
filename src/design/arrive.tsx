@@ -26,7 +26,7 @@ var a=new URL(location.href),asked=a.searchParams.get("look"),isNew=here==="new"
 if(asked){
 if((asked.indexOf("new")===0)!==isNew&&a.pathname!=="/"){a.pathname=a.pathname.replace(/[^/]+\\/?$/,"");location.replace(a.href);return}
 a.searchParams.delete("look");history.replaceState(history.state,"",a);
-var s=document.createElement("style"),gone=function(){s.remove()};s.textContent="${showChange}";document.head.appendChild(s);
+var s=document.createElement("style"),gone=function(){s.remove()};s.textContent="${showChange}";s.setAttribute("data-design-change","");document.head.appendChild(s);
 addEventListener("pagereveal",function(e){if(e.viewTransition)e.viewTransition.finished.then(gone,gone);else gone()},{once:true})}
 if(isNew){if(!chosen())document.cookie="loadout-look=new-visit;path=/;samesite=lax"}
 else{var worker=navigator.serviceWorker,clear=function(){
