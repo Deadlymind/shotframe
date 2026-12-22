@@ -1,9 +1,10 @@
 import { isHexColor } from "./color";
-import { CANVAS_MAX, CANVAS_MIN, defaultStyle, fonts, shadowPresets } from "./defaults";
+import { applyStyle, CANVAS_MAX, CANVAS_MIN, defaultStyle, fonts, shadowPresets } from "./defaults";
+import { wornLook } from "./describe";
 import { t } from "../../i18n";
 import { frameOptions } from "./frames";
 import { patternPresets } from "./backgrounds";
-import type { Style, StylePreset } from "./types";
+import type { CanvasSettings, Look, Style, StylePreset } from "./types";
 
 type DeepPartial<T> = { [K in keyof T]?: T[K] extends unknown[] ? T[K] : T[K] extends object ? DeepPartial<T[K]> : T[K] };
 
@@ -115,6 +116,19 @@ export const builtInPresets: StylePreset[] = [
 
 /** The eight that hang along the skirting board of the home page. */
 export const wallPresets: StylePreset[] = builtInPresets.slice(0, 8);
+
+const sameCanvas = (a: CanvasSettings, b: CanvasSettings): boolean => a.mode === b.mode && (a.mode === "fit" || (a.width === b.width && a.height === b.height));
+
+/**
+ * Puts on a look. A built-in one leaves the canvas alone once somebody has chosen a size by hand: trying on
+ * frames must not undo that choice.
+ */
+export function wearing(look: Look, preset: StylePreset, own: readonly StylePreset[]): Look {
+  const next = applyStyle(look, preset.style, preset.builtIn ?? false);
+  const worn = wornLook(look, [...own, ...builtInPresets]);
+  const byHand = !sameCanvas(look.canvas, (worn?.style ?? defaultStyle).canvas) && !sameCanvas(look.canvas, defaultStyle.canvas);
+  return preset.builtIn && byHand ? { ...next, canvas: look.canvas } : next;
+}
 
 const STORAGE_KEY = "shotframe:presets:v1";
 

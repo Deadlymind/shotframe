@@ -18,6 +18,13 @@
 .room .site-head {
   padding-block: 8px 4px;
 }
+/* The list of shortcuts is as wide as the list of apps here: in three columns every key is in sight at once. */
+body:has(.room) .k-sheet-keys {
+  width: min(1120px, calc(100vw - 24px));
+}
+body:has(.room) .k-shortcut-groups {
+  columns: 280px;
+}
 /* Messages hang in the free middle of the header, where they cover nothing. */
 body:has(.room) .k-toasts {
   top: 8px;

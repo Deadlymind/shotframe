@@ -4,7 +4,7 @@ import { backdropFacts, canvasName, frameName, shadowName } from "./describe";
 import { letterPixels, survivors } from "./evidence";
 import { frameOptions } from "./frames";
 import { canvasToImage, computeLayout, imageToCanvas } from "./geometry";
-import { builtInPresets, sanitizeStyle, wallPresets } from "./presets";
+import { builtInPresets, sanitizeStyle, wallPresets, wearing } from "./presets";
 import type { Doc, StylePreset } from "./types";
 
 const doc = (over: Partial<Doc> = {}): Doc => ({ ...defaultLook(), annotations: [], ...over });
@@ -34,6 +34,33 @@ describe("built-in looks", () => {
     const tilted = doc({ layout: { ...defaultStyle.layout, tiltX: 12 } });
     expect(applyStyle(doc(), styleOf(tilted)).layout.tiltX).toBe(12);
     expect(styleOf(tilted)).not.toHaveProperty("annotations");
+  });
+});
+
+describe("trying on a look", () => {
+  const [, poster] = builtInPresets;
+  const square = { mode: "preset", presetId: "post-square", width: 1080, height: 1080 } as const;
+
+  it("leaves a canvas size alone that was chosen by hand", () => {
+    const next = wearing({ ...defaultLook(), canvas: square }, poster, []);
+    expect(next.canvas).toEqual(square);
+    expect(next.background).toEqual(poster.style.background);
+  });
+
+  it("brings a canvas of its own and takes it away again while nobody has chosen one", () => {
+    const tall = builtInPresets.filter((preset) => preset.style.canvas.height > preset.style.canvas.width);
+    expect(tall).not.toHaveLength(0);
+    for (const preset of tall) {
+      const worn = wearing(defaultLook(), preset, []);
+      expect(worn.canvas).toEqual(preset.style.canvas);
+      expect(wearing(worn, poster, []).canvas).toEqual(poster.style.canvas);
+    }
+  });
+
+  it("brings the canvas that was saved with a look of your own", () => {
+    const mine: StylePreset = { id: "mine", name: "Mine", style: { ...defaultStyle, canvas: square } };
+    const byHand = { ...defaultLook(), canvas: { mode: "custom", presetId: "", width: 700, height: 500 } as const };
+    expect(wearing(byHand, mine, [mine]).canvas).toEqual(square);
   });
 });
 

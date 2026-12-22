@@ -1,11 +1,10 @@
 "use client";
 import { t } from "@/i18n";
 import { isWriting, useCommands } from "@/kit";
-import { builtInPresets } from "@/lib/shot/presets";
+import { builtInPresets, wearing } from "@/lib/shot/presets";
 import { useLocale } from "@/use-locale";
 import { focusStage, useDesk } from "./desk";
 import { sections } from "./sections";
-import { wearing } from "./sections-look";
 import { useSlip } from "./slips";
 import { toolGroups, useTools } from "./tools";
 import type { Exporter } from "./use-export";
@@ -22,7 +21,7 @@ export function useEditorCommands(exporter: Exporter, pick: () => void): void {
   const { shots } = bench;
   const turn = (step: number) => desk.show(shots[(shots.indexOf(shot) + step + shots.length) % shots.length].id);
   const ready = assets.image !== null;
-  const [file, work, marks, view, looks, change] = [t("File"), t("Work"), t("Tools"), t("View"), t("Look"), t("Settings")];
+  const [file, work, tools, marks, view, looks, change] = [t("File"), t("Work"), t("Tools"), t("Annotations"), t("View"), t("Look"), t("Settings")];
 
   const comeBack = () => {
     desk.setAway(false);
@@ -55,7 +54,11 @@ export function useEditorCommands(exporter: Exporter, pick: () => void): void {
     { id: "back", title: t("Send to back"), group: work, when: selected !== null, run: () => mark.order("back") },
     { id: "escape", title: t("Put it away"), group: work, keys: "escape", when: slip !== null || away, run: escape, onlyKeys: true, whileWriting: true },
 
-    ...toolGroups.flat().map(({ id, name, key }) => ({ id: `tool-${id}`, title: t(name), group: marks, keys: key, when: ready, run: () => take(id) })),
+    // The first group on the rail works on the picture, the others draw on it.
+    ...toolGroups.flatMap((tier, at) => {
+      const [group, also] = at === 0 ? [tools, "tool"] : [marks, "tool mark draw"];
+      return tier.map(({ id, name, key }) => ({ id: `tool-${id}`, title: t(name), group, keys: key, when: ready, run: () => take(id), also }));
+    }),
 
     { id: "next", title: t("Next screenshot"), group: view, keys: ["]", "pagedown"], when: shots.length > 1 && !cropping, run: () => turn(1) },
     { id: "previous", title: t("Previous screenshot"), group: view, keys: ["[", "pageup"], when: shots.length > 1 && !cropping, run: () => turn(-1) },

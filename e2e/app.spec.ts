@@ -417,6 +417,21 @@ test("works from the first press of the Tab key to the file without a mouse", as
   expect(pngSize(await bytesOf(download)).width).toBe(3840);
 });
 
+test("shows every shortcut at once, also with a mark in hand", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("r");
+  await drag(page, [0.35, 0.4], [0.6, 0.6]);
+  await expect(section(page, "Annotations")).toContainText("1 mark");
+  await page.keyboard.press("Shift+?");
+  const list = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(list.getByText("Duplicate the chosen mark")).toBeVisible();
+  await expect(list.getByRole("heading", { level: 3 })).toHaveText(["File", "Work", "Tools", "Annotations", "View", "Everywhere"]);
+  await settle(page, 400);
+  await shoot(page, "shotframe-shortcuts");
+  const unseen = await list.locator(".k-shortcut-groups").evaluate((area) => [area.scrollWidth - area.clientWidth, area.scrollHeight - area.clientHeight]);
+  expect(Math.max(...unseen)).toBeLessThanOrEqual(1);
+});
+
 test("says what is wrong with a file it cannot open", async ({ page }) => {
   await open(page);
   await page.locator('input[type="file"][multiple]').setInputFiles([{ name: "Broken.png", mimeType: "image/png", buffer: Buffer.from("not a picture") }]);

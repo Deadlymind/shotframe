@@ -11,7 +11,7 @@ import { wornLook } from "@/lib/shot/describe";
 import { frameOptions, framePaints } from "@/lib/shot/frames";
 import { measurePalette } from "@/lib/shot/image";
 import { hasBackdrop, suggestBackdrops } from "@/lib/shot/palette";
-import { builtInPresets, loadUserPresets } from "@/lib/shot/presets";
+import { builtInPresets, loadUserPresets, wearing } from "@/lib/shot/presets";
 import type { Background, BackgroundKind, FrameKind, Look, ShadowPresetId, StylePreset } from "@/lib/shot/types";
 import { Check, Colour, Range, Segments, Words } from "./controls";
 import { useDesk } from "./desk";
@@ -19,19 +19,6 @@ import { Corner, Item, Paint, printOf, Row } from "./prints";
 import { useFilePicker } from "./use-file-picker";
 
 /* Looks */
-
-const sameCanvas = (a: Look["canvas"], b: Look["canvas"]) => a.mode === b.mode && (a.mode === "fit" || (a.width === b.width && a.height === b.height));
-
-/**
- * Puts on a look. A built-in one leaves the canvas alone once somebody has chosen a size by hand: trying on
- * frames must not undo that choice.
- */
-export function wearing(look: Look, preset: StylePreset, own: readonly StylePreset[]): Look {
-  const next = applyStyle(look, preset.style, preset.builtIn ?? false);
-  const worn = wornLook(look, [...own, ...builtInPresets]);
-  const byHand = !sameCanvas(look.canvas, (worn?.style ?? defaultStyle).canvas) && !sameCanvas(look.canvas, defaultStyle.canvas);
-  return preset.builtIn && byHand ? { ...next, canvas: look.canvas } : next;
-}
 
 export function LookShelf() {
   const { look, looks, small, edit } = useDesk();
