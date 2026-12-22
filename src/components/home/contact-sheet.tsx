@@ -4,6 +4,7 @@ import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { Scene } from "@/components/picture/scene";
 import { plural, t } from "@/i18n";
 import { fileName, save, toast } from "@/kit";
+import { nameWith } from "@/lib/export-options";
 import { firstPicture } from "@/lib/first";
 import { useSeen } from "@/lib/hooks";
 import { exportBatch } from "@/lib/shot/batch";
@@ -25,14 +26,14 @@ function PencilMark() {
 }
 
 /** The picture of the wall in six social sizes, all at one scale. Marked ones are really exported. */
-export function ContactSheet({ image, look, name }: { image: ShotImage | null; look: Look; name: string }) {
+export function ContactSheet({ image, look, name }: { image: ShotImage | null; look: Look; /** Of the visitor's own screenshot, or null while the sample hangs there. */ name: string | null }) {
   useLocale();
   const section = useRef<HTMLElement>(null);
   const seen = useSeen(section);
   const [marked, setMarked] = useState<ReadonlySet<string>>(() => new Set(["og", "post-square", "story"]));
   const [done, setDone] = useState<number | null>(null);
-  const sample = name === "dashboard";
-  const title = sample ? t("Monday, and the kettles sell themselves") : "";
+  const title = name === null ? t("Monday, and the kettles sell themselves") : "";
+  const stem = name ?? "dashboard";
 
   const docs = useMemo(() => {
     const doc: Doc = { ...look, caption: { ...look.caption, enabled: title !== "", title, autoTitle: false }, annotations: [] };
@@ -52,14 +53,14 @@ export function ContactSheet({ image, look, name }: { image: ShotImage | null; l
     const report = await exportBatch(
       wanted.map(({ id }) => ({ name: id, make: async () => ({ doc: docs.get(id) as Doc, assets: { image, bgImage: null } }) })),
       { format: "png", scale: 1, quality: 1 },
-      (_, { width, height, format }) => fileName(`${name}-${width}x${height}`, formatInfo[format].ext),
+      (_, { width, height, format }) => fileName(nameWith(stem, `-${width}x${height}`), formatInfo[format].ext),
       { onProgress: setDone },
     );
     setDone(null);
     const [first] = report.files;
     if (!first) toast.error(report.failed[0]?.reason ?? t("The export failed."));
     else if (report.files.length === 1 && first.data instanceof Blob) save(first.data, first.name);
-    else save(await writeZip(report.files), fileName(t("{name} in {count} sizes", { name, count: report.files.length }), "zip"));
+    else save(await writeZip(report.files), fileName(nameWith(stem, `-${report.files.length}-sizes`), "zip"));
   };
 
   const count = marked.size;

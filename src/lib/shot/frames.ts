@@ -95,6 +95,18 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
 
 type CardGeometry = { cardW: number; cardH: number; content: Rect; image: Rect; u: number };
 
+const radiusOf = (doc: Doc, u: number) => Math.max(0, doc.layout.radius) * u;
+
+/** Keeps what follows inside the screenshot, with the corners that the frame leaves it. The context is in card coordinates. */
+export function clipToPicture(ctx: CanvasRenderingContext2D, doc: Doc, { content, image, u }: CardGeometry): void {
+  const { kind } = doc.frame;
+  const R = radiusOf(doc, u);
+  const r = kind === "moulding" ? R : Math.max(0, (kind === "laptop" ? Math.min(R, 12 * u) : R) - (image.x - content.x));
+  ctx.beginPath();
+  roundRectPath(ctx, image.x, image.y, image.w, image.h, kind === "browser" || kind === "window" ? [0, 0, r, r] : r);
+  ctx.clip();
+}
+
 type Palette = { bar: string; line: string; field: string; text: string; dot: string; body: string; device: string; deviceEdge: string; baseTop: string; baseBottom: string };
 
 const palettes: Record<"light" | "dark", Palette> = {
@@ -229,7 +241,7 @@ function drawMat(ctx: CanvasRenderingContext2D, content: Rect, image: Rect, inse
 
 /**
  * Draws the frame and, clipped inside it, the content. The context is in card coordinates.
- * `drawContent` paints the screenshot and its annotations.
+ * `drawContent` paints the screenshot.
  */
 export function drawFrame(
   ctx: CanvasRenderingContext2D,
@@ -241,7 +253,7 @@ export function drawFrame(
   const { cardW, cardH, content, image, u } = g;
   const kind = doc.frame.kind;
   const pal = palettes[doc.frame.theme];
-  const R = Math.max(0, doc.layout.radius) * u;
+  const R = radiusOf(doc, u);
   const inset = image.x - content.x;
   const sans = fontStack("sans");
 
@@ -254,12 +266,7 @@ export function drawFrame(
       ctx.fillStyle = backdrop;
       ctx.fillRect(content.x, content.y, content.w, content.h);
     }
-    if (inset > 0) {
-      const inner = typeof radii === "number" ? Math.max(0, radii - inset) : (radii.map((r) => Math.max(0, r - inset)) as [number, number, number, number]);
-      ctx.beginPath();
-      roundRectPath(ctx, image.x, image.y, image.w, image.h, inner);
-      ctx.clip();
-    }
+    if (inset > 0) clipToPicture(ctx, doc, g);
     drawContent();
     ctx.restore();
   };
@@ -277,9 +284,7 @@ export function drawFrame(
       ctx.fillStyle = insetColor;
       ctx.fillRect(content.x, content.y, content.w, content.h);
       ctx.save();
-      ctx.beginPath();
-      roundRectPath(ctx, image.x, image.y, image.w, image.h, R);
-      ctx.clip();
+      clipToPicture(ctx, doc, g);
       drawContent();
       ctx.restore();
       if (R === 0) drawMat(ctx, content, image, inset, u);

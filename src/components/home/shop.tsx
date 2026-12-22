@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useTheme } from "next-themes";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { filling, pixelRatio, Scene } from "@/components/picture/scene";
-import { locale, t } from "@/i18n";
+import { locale, plural, t } from "@/i18n";
 import { firstPicture } from "@/lib/first";
 import { calm, type Size, useMounted, useSize } from "@/lib/hooks";
 import { drawBackground } from "@/lib/shot/backgrounds";
@@ -36,8 +36,8 @@ type Props = {
   look: Look;
   lookId: string;
   angle: number;
-  /** True while the visitor's own screenshot hangs there. */
-  own: boolean;
+  /** How many screenshots of their own the visitor has brought. The first of them hangs there. */
+  own: number;
   onLook: (id: string) => void;
   onAngle: (angle: number) => void;
   onOpen: () => void;
@@ -165,9 +165,14 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
         <div className="shop-room">
           <div className="shop-words">
             <p>Try on one of the eight frames, or drop your own screenshot on this wall. It stays on your device.</p>
+            {/* The loud one is the next step: first a picture of one's own, then the editor. */}
             <div className="shop-buttons">
+              <button type="button" className={own ? "btn" : "btn btn-main"} onClick={onPick}>
+                <ImageUp size={20} aria-hidden="true" />
+                <span>{own ? "Use another screenshot" : "Use my own screenshot"}</span>
+              </button>
               <Link
-                className="btn btn-main"
+                className={own ? "btn btn-main" : "btn"}
                 href="/editor/"
                 onClick={(event) => {
                   if (event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -175,12 +180,8 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
                   onOpen();
                 }}
               >
-                Open this in the editor
+                <span key={own > 1 ? "many" : "one"} data-user-content={own > 1 ? "" : undefined}>{own > 1 ? plural(own, "Open {count} screenshot in the editor", "Open {count} screenshots in the editor") : "Open this in the editor"}</span>
               </Link>
-              <button type="button" className="btn" onClick={onPick}>
-                <ImageUp size={20} aria-hidden="true" />
-                Use my own screenshot
-              </button>
             </div>
           </div>
           <div
@@ -243,7 +244,7 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
                 </dd>
               </div>
             </dl>
-            {own ? (
+            {own > 0 ? (
               <button type="button" className="text-button" onClick={onSample}>
                 Back to the sample picture
               </button>

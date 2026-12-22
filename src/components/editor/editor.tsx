@@ -10,8 +10,7 @@ import { useLocale } from "@/use-locale";
 import { Bar } from "./bar";
 import { CropTable } from "./crop-table";
 import { DeskContext, focusStage, useDesk } from "./desk";
-import { Board, Placard, Shelf } from "./panel";
-import { useSlip } from "./slips";
+import { Board, Placard, Shelf, useCard } from "./panel";
 import { Stage } from "./stage";
 import { Rail } from "./tools";
 import { useDeskState } from "./use-desk";
@@ -53,26 +52,26 @@ function useCareForWork() {
 function Room({ paint }: { paint: WallPaint }) {
   useLocale();
   const desk = useDesk();
-  const { section, opened, away, setAway, cropping, take, layout } = desk;
+  const { section, resting, opened, away, setAway, cropping, take } = desk;
   const exporter = useExport();
-  const slip = useSlip();
+  const card = useCard();
   const intake = useIntake({ accept: `${IMAGE_ACCEPT},.${PROJECT_ENDING}`, multiple: true, dropText: t("Drop to hang it on the wall"), onFiles: (files, how) => void take(files, how) });
   useEditorCommands(exporter, intake.pick);
   useCareForWork();
 
   // Until the browser has looked for a draft, the stylesheet knows the paint, for the light and the dark theme.
-  const wall = opened ? ({ "--wall": paint.wall, "--on-wall": paint.on, "--off-wall": paint.other, "--shape": (layout.H / layout.W).toFixed(4) } as CSSProperties) : undefined;
+  const wall = opened ? ({ "--wall": paint.wall, "--on-wall": paint.on, "--off-wall": paint.other } as CSSProperties) : undefined;
   return (
     <div className="room on-wall" style={wall} data-away={away || undefined}>
       <SiteHeader />
       <Bar exporter={exporter} onPick={intake.pick} />
-      <main id="main" className="floor" data-section={section ?? undefined} data-slip={slip ? "" : undefined} data-crop={cropping ? "" : undefined} data-card={slip || section ? "" : undefined}>
+      <main id="main" className="floor" data-section={section ?? undefined} data-resting={resting ? "" : undefined} data-crop={cropping ? "" : undefined} data-card={card ? (card.slip ? "slip" : "") : undefined}>
         <h1 className="unseen">Screenshot editor</h1>
         <Rail />
         <div className="wall">{cropping ? <CropTable /> : <Stage />}</div>
         <div className="dock">
           <Shelf onAdd={intake.pick} />
-          <Placard />
+          {card ? <Placard card={card} /> : null}
         </div>
         <Board />
       </main>

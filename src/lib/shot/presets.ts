@@ -117,7 +117,7 @@ export const builtInPresets: StylePreset[] = [
 /** The eight that hang along the skirting board of the home page. */
 export const wallPresets: StylePreset[] = builtInPresets.slice(0, 8);
 
-const sameCanvas = (a: CanvasSettings, b: CanvasSettings): boolean => a.mode === b.mode && (a.mode === "fit" || (a.width === b.width && a.height === b.height));
+export const sameCanvas = (a: CanvasSettings, b: CanvasSettings): boolean => a.mode === b.mode && (a.mode === "fit" || (a.width === b.width && a.height === b.height));
 
 /**
  * Puts on a look. A built-in one leaves the canvas alone once somebody has chosen a size by hand: trying on
@@ -130,6 +130,8 @@ export function wearing(look: Look, preset: StylePreset, own: readonly StylePres
   return preset.builtIn && byHand ? { ...next, canvas: look.canvas } : next;
 }
 
+/** How many looks of their own a visitor can keep. */
+export const MOST_LOOKS = 60;
 const STORAGE_KEY = "shotframe:presets:v1";
 
 function shaped<T>(base: T, raw: unknown): T {
@@ -208,6 +210,11 @@ export function sanitizeStyle(raw: unknown): Style {
   s.border.color = colorOr(s.border.color, base.border.color);
   s.caption.color = colorOr(s.caption.color, base.caption.color);
   s.watermark.color = colorOr(s.watermark.color, base.watermark.color);
+  // A look from before there was a choice keeps the colours of the texts that were on screen when it was saved.
+  const { caption, watermark } = (raw ?? {}) as Partial<Record<"caption" | "watermark", { enabled?: unknown; autoColor?: unknown }>>;
+  const follows = (part: typeof caption) => (typeof part?.autoColor === "boolean" ? part.autoColor : part?.enabled !== true);
+  s.caption.autoColor = follows(caption);
+  s.watermark.autoColor = follows(watermark);
   s.watermark.text = s.watermark.text.slice(0, 80);
   return s;
 }
@@ -220,7 +227,7 @@ export function loadUserPresets(): StylePreset[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((p): p is { id: unknown; name: unknown; style: unknown } => !!p && typeof p === "object")
-      .slice(0, 60)
+      .slice(0, MOST_LOOKS)
       .map((p, i) => ({
         id: typeof p.id === "string" ? p.id : `user-${i}`,
         name: typeof p.name === "string" && p.name.trim() ? p.name.slice(0, 40) : `${t("Preset")} ${i + 1}`,

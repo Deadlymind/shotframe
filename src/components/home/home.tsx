@@ -3,14 +3,16 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { SiteHeader, SkipLink } from "@/components/site/site-header";
 import { SiteFooter } from "@/components/site/site-footer";
-import { t } from "@/i18n";
-import { toast, useIntake } from "@/kit";
+import { plural, t } from "@/i18n";
+import { type How, toast, useIntake } from "@/kit";
+import { openShots } from "@/lib/arrivals";
+import { canvasFor, sampleShot } from "@/lib/bench";
 import { giveToEditor } from "@/lib/handover";
 import { IMAGE_ACCEPT, useSample } from "@/lib/pictures";
-import { applyStyle, defaultLook, newId } from "@/lib/shot/defaults";
-import { loadImage, ownCopy, stemOf } from "@/lib/shot/image";
+import { applyStyle, defaultLook } from "@/lib/shot/defaults";
 import { wallPresets } from "@/lib/shot/presets";
 import type { Background, Look, Shot, ShotImage } from "@/lib/shot/types";
+import { shotTitle } from "@/lib/titles";
 import { useLocale } from "@/use-locale";
 import { ContactSheet } from "./contact-sheet";
 import { Paint } from "./paint";
@@ -18,8 +20,8 @@ import { Redaction } from "./redaction";
 import { Shop } from "./shop";
 import "@/styles/home.css";
 
-/** A screenshot of the visitor: the picture to draw and the file to hand on. */
-type Own = { image: ShotImage; blob: Blob; name: string };
+/** The screenshots of the visitor. The first one hangs on the wall, and all of them go along to the editor. */
+type Own = { image: ShotImage; shots: Shot[] };
 
 /** The first picture hangs crooked, as every picture does until somebody straightens it. */
 const CROOKED = -2.4;
@@ -39,30 +41,33 @@ export function Home() {
   }, [lookId]);
   const look = useMemo<Look>(() => ({ ...base, layout: { ...base.layout, rotate: Math.round((base.layout.rotate + angle) * 10) / 10 } }), [base, angle]);
 
-  const take = async (file: File) => {
-    try {
-      const blob = await ownCopy(file);
-      const { image: picture } = await loadImage(blob, file.name);
-      setOwn({ image: picture, blob, name: stemOf(file.name) || "screenshot" });
-      setAngle(0);
-      window.scrollTo({ top: 0 });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t("That file could not be read as an image."));
-    }
+  const take = async (files: File[], how: How) => {
+    const arrived = await openShots(files, how);
+    if (!arrived.length) return;
+    setOwn({ image: arrived[0].image, shots: arrived.map(({ shot }) => shot) });
+    setAngle(0);
+    window.scrollTo({ top: 0 });
+    const shrunk = arrived.filter(({ reduced }) => reduced).length;
+    const news = [
+      arrived.length > 1 && plural(arrived.length, "The first of {count} screenshots hangs here. All of them go to the editor with you.", "The first of {count} screenshots hangs here. All of them go to the editor with you."),
+      shrunk > 0 && plural(shrunk, "{count} picture was very large, so it was scaled down.", "{count} pictures were very large, so they were scaled down."),
+    ].filter(Boolean);
+    if (news.length) toast.info(news[0], { id: "hung", description: news[1] || undefined });
   };
   const intake = useIntake({
     accept: IMAGE_ACCEPT,
-    dropText: t("Drop the screenshot to frame it"),
-    onFiles: ([file]) => void take(file),
+    multiple: true,
+    dropText: t("Drop screenshots to frame them"),
+    onFiles: (files, how) => void take(files, how),
   });
 
   /** Goes to the editor with the picture and the look as they are here. */
   const open = useCallback(
     async (changes: Partial<Look> = {}) => {
-      const source: Shot["source"] = own ? { kind: "file", blob: own.blob } : { kind: "sample", id: "dashboard" };
-      const id = newId();
+      const shots = own?.shots ?? [sampleShot("dashboard")];
+      const canvas = own ? canvasFor(own.image, look.canvas) : look.canvas;
       try {
-        await giveToEditor({ look: { ...look, ...changes }, backdrop: null, shots: [{ id, name: own?.name ?? "dashboard", source, crop: null, annotations: [] }], current: id });
+        await giveToEditor({ look: { ...look, ...changes, canvas }, backdrop: null, shots, current: shots[0].id });
       } catch {
         if (own) {
           toast.error(t("This browser does not let the page keep files, so your screenshot cannot travel with you."), { description: t("Open the editor and add it there.") });
@@ -83,7 +88,7 @@ export function Home() {
         look={look}
         lookId={lookId}
         angle={angle}
-        own={own !== null}
+        own={own?.shots.length ?? 0}
         onLook={(id) => {
           setLookId(id);
           // Whoever puts on another frame hangs the picture straight again.
@@ -97,7 +102,7 @@ export function Home() {
       />
       <Paint image={image} look={base} onOpen={(background: Partial<Background>) => void open({ background: { ...look.background, ...background } })} />
       <Redaction />
-      <ContactSheet image={image} look={base} name={own?.name ?? "dashboard"} />
+      <ContactSheet image={image} look={base} name={own ? shotTitle(own.shots[0]) : null} />
       <SiteFooter />
     </>
   );

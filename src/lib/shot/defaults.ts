@@ -23,8 +23,9 @@ export const canvasPresets: CanvasPreset[] = [
 
 export const CANVAS_MIN = 200;
 export const CANVAS_MAX = 4096;
-/** Exports larger than this many pixels are refused, to stay inside browser canvas limits. */
+/** Exports with more pixels than this, or with a longer side, are refused, to stay inside browser canvas limits. */
 export const MAX_EXPORT_PIXELS = 64_000_000;
+export const MAX_EXPORT_SIDE = 16_000;
 
 export type ShadowLayer = { blur: number; x: number; y: number; opacity: number };
 
@@ -101,8 +102,8 @@ export const defaultStyle: Style = {
   },
   shadow: { preset: "medium", color: "#14153a", opacity: 35, blur: 50, x: 0, y: 24 },
   border: { width: 0, color: "#ffffff", opacity: 60 },
-  caption: { position: "top", size: 52, color: "#14153a", align: "center", font: "wide" },
-  watermark: { enabled: false, text: "Made with ShotFrame", position: "br", size: 16, opacity: 70, color: "#14153a" },
+  caption: { position: "top", size: 52, color: "#14153a", autoColor: true, align: "center", font: "wide" },
+  watermark: { enabled: false, text: "Made with ShotFrame", position: "br", size: 16, opacity: 70, color: "#14153a", autoColor: true },
 };
 
 export function defaultLook(): Look {
@@ -140,7 +141,7 @@ export function withFrame<T extends Look>(look: T, kind: FrameKind): T {
 
 export function styleOf(doc: Look): Style {
   // A user preset is a snapshot. Store the visible strings, never editor-only flags.
-  const { position, size, color, align, font } = doc.caption;
+  const { position, size, color, autoColor, align, font } = doc.caption;
   const frame = { ...doc.frame };
   const watermark = { ...doc.watermark };
   delete frame.autoTitle;
@@ -153,7 +154,7 @@ export function styleOf(doc: Look): Style {
     shadow: doc.shadow,
     border: doc.border,
     watermark,
-    caption: { position, size, color, align, font },
+    caption: { position, size, color, autoColor, align, font },
   });
 }
 

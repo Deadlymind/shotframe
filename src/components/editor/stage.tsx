@@ -1,5 +1,5 @@
 "use client";
-import { type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, type PointerEvent, useMemo, useRef, useState } from "react";
 import { Scene } from "@/components/picture/scene";
 import { t } from "@/i18n";
 import { firstPicture } from "@/lib/first";
@@ -8,17 +8,18 @@ import { annBounds, annHandles, annotationAt, defaultAnnotationAt, evenly, type 
 import { createAnnotation } from "@/lib/shot/defaults";
 import { canvasToImage, clamp, imageToCanvas } from "@/lib/shot/geometry";
 import type { Annotation, Point } from "@/lib/shot/types";
+import { shotTitle } from "@/lib/titles";
 import type { View } from "@/lib/view";
 import { useDesk } from "./desk";
 import { Grips } from "./grips";
 import { StageNote } from "./stage-note";
-import { shotTitle } from "./use-actions";
 import { useView } from "./use-view";
 
 type Drag =
   | { kind: "make"; id: string; made: Annotation; start: Annotation; from: Point; client: Point; moved: boolean }
   | { kind: "move"; id: string; from: Point; client: Point; moved: boolean }
-  | { kind: "size"; id: string; start: Annotation; handle: HandleId; client: Point; moved: boolean }
+  /** `off` leads from the pointer to the corner it pulls, because a handle may lie beside its corner. */
+  | { kind: "size"; id: string; start: Annotation; handle: HandleId; off: Point; client: Point; moved: boolean }
   | { kind: "pan"; from: Point; client: Point; moved: boolean }
   | { kind: "look"; from: View; client: Point; moved: boolean };
 
@@ -38,6 +39,12 @@ const cursors: Record<HandleId, string> = {
 };
 
 const hold = (value: number, limit: number) => clamp(value, -limit, limit);
+/** Half the side of a handle, in pixels of the page. */
+const HANDLE = 6;
+/** A mark that is smaller than this on the page gets fewer handles, and they lie outside of it: it has to be seen what it covers. */
+const SMALL_MARK = 72;
+const BESIDE = HANDLE + 4;
+
 /** A picture that is almost in the middle goes there. */
 const settle = (value: number) => (Math.abs(value) < 0.6 ? 0 : Math.round(value * 10) / 10);
 
@@ -66,15 +73,22 @@ export function Stage() {
 
   const shown = held ? (doc.annotations.find(({ id }) => id === held) ?? null) : selected;
   const outline = useMemo(() => {
-    if (!shown) return null;
+    if (!shown || !zoom) return null;
     const { x, y, w, h } = annBounds(shown, iw, ih);
     const on = (px: number, py: number) => imageToCanvas(layout, px / iw, py / ih);
-    return {
-      line: shown.type === "arrow" ? null : [on(x, y), on(x + w, y), on(x + w, y + h), on(x, y + h)].map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "),
-      dashed: !isBox(shown),
-      handles: annHandles(shown, iw, ih).map((handle) => ({ id: handle.id, ...on(handle.x, handle.y) })),
-    };
-  }, [shown, layout, iw, ih]);
+    const corners = [on(x, y), on(x + w, y), on(x + w, y + h), on(x, y + h)];
+    const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) * zoom;
+    const small = shown.type !== "arrow" && Math.min(far(corners[0], corners[1]), far(corners[0], corners[3])) < SMALL_MARK;
+    const middle = on(x + w / 2, y + h / 2);
+    const handles = annHandles(shown, iw, ih)
+      .filter(({ id }) => !small || !isBox(shown) || id === "nw" || id === "se")
+      .map(({ id, x: hx, y: hy }) => {
+        const at = on(hx, hy);
+        const beside = small && id !== "source" ? BESIDE / zoom : 0;
+        return { id, corner: { x: hx / iw, y: hy / ih }, x: at.x + Math.sign(at.x - middle.x) * beside, y: at.y + Math.sign(at.y - middle.y) * beside };
+      });
+    return { line: shown.type === "arrow" ? null : corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "), dashed: !isBox(shown), handles };
+  }, [shown, layout, iw, ih, zoom]);
 
   /** Where a pointer is, in the units of the canvas. */
   const canvasPoint = (event: { clientX: number; clientY: number }): Point => {
@@ -82,14 +96,11 @@ export function Stage() {
     if (!box?.width) return { x: 0, y: 0 };
     return { x: ((event.clientX - box.left) / box.width) * W, y: ((event.clientY - box.top) / box.height) * H };
   };
-  const under = (event: PointerEvent, canvas: Point): { handle: HandleId } | { mark: Annotation } | null => {
+  const under = (event: PointerEvent, canvas: Point): { handle: HandleId; corner: Point } | { mark: Annotation } | null => {
     const touch = event.pointerType === "touch";
-    if (selected) {
-      const near = annHandles(selected, iw, ih).find((handle) => {
-        const at = imageToCanvas(layout, handle.x / iw, handle.y / ih);
-        return Math.hypot(at.x - canvas.x, at.y - canvas.y) * zoom <= (touch ? 20 : 11);
-      });
-      if (near) return { handle: near.id };
+    if (selected && !held) {
+      const near = outline?.handles.find((handle) => Math.hypot(handle.x - canvas.x, handle.y - canvas.y) * zoom <= (touch ? 20 : 11));
+      if (near) return { handle: near.id, corner: near.corner };
     }
     const p = canvasToImage(layout, canvas.x, canvas.y);
     const point = { x: p.x * iw, y: p.y * ih };
@@ -128,7 +139,7 @@ export function Stage() {
       return;
     }
     const hit = under(event, canvas);
-    if (hit && "handle" in hit && selected) drag.current = { kind: "size", id: selected.id, start: selected, handle: hit.handle, client, moved: false };
+    if (hit && "handle" in hit && selected) drag.current = { kind: "size", id: selected.id, start: selected, handle: hit.handle, off: { x: hit.corner.x - p.x, y: hit.corner.y - p.y }, client, moved: false };
     else if (hit && "mark" in hit) {
       drag.current = { kind: "move", id: hit.mark.id, from: p, client, moved: false };
       setHeld(hit.mark.id);
@@ -177,7 +188,7 @@ export function Stage() {
         if (mark.id !== now.id) return mark;
         if (now.kind === "move") return moveAnnotation(mark, p.x - now.from.x, p.y - now.from.y);
         // The app's own word may be longer or shorter in the language of the page, so the shown one is measured.
-        const sized = resizeAnnotation(now.start, now.handle, p, iw, ih);
+        const sized = resizeAnnotation(now.start, now.handle, { x: p.x + now.off.x, y: p.y + now.off.y }, iw, ih);
         return mark.type === "text" && sized.type === "text" ? { ...mark, size: sized.size } : sized;
       }),
     );
@@ -249,7 +260,7 @@ export function Stage() {
     else look.step(3, { x: event.clientX, y: event.clientY });
   };
 
-  const reach = zoom ? 6 / zoom : 0;
+  const reach = zoom ? HANDLE / zoom : 0;
   return (
     <div
       ref={wall}
@@ -303,14 +314,12 @@ export function Stage() {
               <CropMarks />
             </div>
           </div>
-          <div className="below" style={{ width: Math.min(width, room.w), height: Math.min(height, room.h), "--room": `${room.w}px` } as CSSProperties}>
-            <StageNote look={look} />
-          </div>
+          <StageNote look={look} width={width} height={height} room={room} />
         </>
       ) : null}
       {desk.failed ? (
         <p className="stage-failed" role="alert">
-          This picture cannot be opened. Replace it, or take it off the bench.
+          This picture cannot be opened. Replace it or remove it.
         </p>
       ) : null}
     </div>

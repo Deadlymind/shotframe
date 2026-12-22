@@ -1,40 +1,30 @@
 "use client";
 import { useEffect, useMemo, useRef } from "react";
-import { plural, rtl, t } from "@/i18n";
-import { fileName, type How, save, toast } from "@/kit";
-import { type Bench, FIRST, freshBench, onlySample, roomOn, sampleShot, withoutShot, withShot, withShots } from "@/lib/bench";
+import { plural, t } from "@/i18n";
+import { fileName, type How, readableSize, save, toast, type ToastOptions } from "@/kit";
+import { type Arrival, openShots, reasonOf } from "@/lib/arrivals";
+import { type Bench, canvasFor, FIRST, freshBench, onlySample, roomOn, sampleShot, withoutShot, withShot, withShots } from "@/lib/bench";
 import { decode } from "@/lib/decode";
+import { nameWith } from "@/lib/export-options";
+import { useFonts } from "@/lib/hooks";
+import { pictureNow, wholeNow } from "@/lib/pictures";
+import { holdsMore, onlyVisible } from "@/lib/shot/clean";
 import { remapAnnotations, tidyCrop, within } from "@/lib/shot/crop";
-import { newId } from "@/lib/shot/defaults";
 import { croppedImage, findTrim, ownCopy, stemOf } from "@/lib/shot/image";
-import { MAX_SHOTS, packProject, PROJECT_ENDING, unpackProject } from "@/lib/shot/project";
-import { samples } from "@/lib/shot/samples";
+import { packProject, PROJECT_ENDING, unpackProject } from "@/lib/shot/project";
 import type { Project, Rect, SampleId, Shot, ShotImage } from "@/lib/shot/types";
+import { shotTitle, sizeText } from "@/lib/titles";
 import type { BenchState } from "./use-bench";
-
-/** "1440 × 900", kept in this order in right-to-left languages too. */
-export function sizeText({ width, height }: { width: number; height: number }): string {
-  const size = `${width} × ${height}`;
-  return rtl() ? `\u2066${size}\u2069` : size;
-}
-
-/** The name of a screenshot as it is. Names that the app has given are translated. */
-export function givenName(shot: Shot): string {
-  if (shot.label) return t(shot.label);
-  const { source, name } = shot;
-  const sample = source.kind === "sample" && source.id === name ? samples.find(({ id }) => id === name) : undefined;
-  return sample ? t(sample.label) : name;
-}
-
-/** What to call it, even after somebody has emptied its name. */
-export const shotTitle = (shot: Shot): string => givenName(shot).trim() || t("Screenshot");
 
 /** A border narrower than this is not worth a question. */
 const WORTH_TRIMMING = 0.03;
 const worthTrimming = (area: Rect) => Math.max(area.x, area.y, 1 - area.x - area.w, 1 - area.y - area.h) >= WORTH_TRIMMING;
 
-const reasonOf = (error: unknown) => (error instanceof Error && error.name === "Error" ? error.message : "That file could not be read as an image.");
 const isProject = (file: File) => file.name.toLowerCase().endsWith(`.${PROJECT_ENDING}`);
+
+const scaledDown = (image: ShotImage) => t("That image was very large, so it was scaled down to {size}.", { size: sizeText(image) });
+/** Several whole sentences, one after the other. */
+const said = (...sentences: (string | false | null | undefined)[]): string | undefined => sentences.filter(Boolean).join(" ") || undefined;
 
 /** Gives a screenshot another crop and keeps its marks on the same pixels. */
 export function recropped(shot: Shot, whole: { width: number; height: number }, area: Rect | null): Shot {
@@ -55,7 +45,8 @@ export type Actions = {
   setBackdrop: (file: File) => Promise<void>;
   removeBackdrop: () => void;
   openProject: (file: File) => Promise<void>;
-  saveProject: () => Promise<void>;
+  /** A project holds the screenshots as they came in. `clean` leaves out what is hidden or cropped away, for good. */
+  saveProject: (clean?: boolean) => Promise<void>;
   startAgain: () => void;
 };
 
@@ -63,8 +54,11 @@ export type Actions = {
 export function useActions(state: BenchState): Actions {
   // Files take a while to open, and the bench may have changed by then.
   const now = useRef(state);
+  const fonts = useRef(0);
+  const loaded = useFonts();
   useEffect(() => {
     now.current = state;
+    fonts.current = loaded;
   });
 
   return useMemo<Actions>(() => {
@@ -95,40 +89,58 @@ export function useActions(state: BenchState): Actions {
       }
     };
 
+    /** Says what has been added, and offers one thing to do about it. */
+    const tellAdded = (arrived: readonly Arrival[], next: { description?: string; action?: ToastOptions["action"] } = {}) => {
+      const [{ image, reduced }] = arrived;
+      const shrunk = arrived.filter((one) => one.reduced).length;
+      const text = arrived.length > 1 ? plural(arrived.length, "Added {count} screenshot", "Added {count} screenshots") : reduced ? scaledDown(image) : t("Added {size} screenshot", { size: sizeText(image) });
+      const shrinking = arrived.length > 1 && shrunk > 0 && plural(shrunk, "{count} of them was very large, so it was scaled down.", "{count} of them were very large, so they were scaled down.");
+      toast.success(text, { id: "adding", ...next, description: said(shrinking, next.description) });
+    };
+
     const addShots = async (files: readonly File[], how: How) => {
-      const room = roomOn(now.current.bench);
-      const wanted = files.slice(0, room);
-      const shots: Shot[] = [];
-      const bad: { name: string; reason: string }[] = [];
-      let last: { image: ShotImage; reduced: boolean } | null = null;
-      for (const [i, file] of wanted.entries()) {
-        if (wanted.length > 3) toast.info(t("Opening {done} of {count}", { done: i + 1, count: wanted.length }), { id: "adding", duration: Number.POSITIVE_INFINITY });
-        try {
-          const blob = await ownCopy(file);
-          last = await decode(blob, file.name);
-          // Browsers call every picture on the clipboard "image.png".
-          const nameless = how === "pasted" && /^image\.\w+$/i.test(file.name);
-          shots.push({ id: newId(), name: nameless ? "pasted-screenshot" : stemOf(file.name) || "screenshot", ...(nameless ? { label: "Pasted screenshot" as const } : {}), source: { kind: "file", blob }, crop: null, annotations: [] });
-        } catch (error) {
-          bad.push({ name: file.name, reason: reasonOf(error) });
-        }
-      }
-      if (shots.length) edit((bench) => withShots(bench, shots));
+      const arrived = await openShots(files, how, roomOn(now.current.bench));
+      if (!arrived.length) return;
+      const [{ shot: first, image }] = arrived;
+      const { bench: before } = now.current;
+      const { canvas } = before.look;
+      const roomy = onlySample(before) ? canvasFor(image, canvas) : canvas;
+      edit((bench) => {
+        const next = withShots(
+          bench,
+          arrived.map(({ shot }) => shot),
+        );
+        return roomy === canvas ? next : { ...next, look: { ...next.look, canvas: roomy } };
+      });
 
-      const [only] = shots;
-      if (shots.length === 1 && last) {
-        const { image, reduced } = last;
-        const border = findTrim(image);
-        toast.success(reduced ? t("That image was very large, so it was scaled down to {size}.", { size: sizeText(image) }) : t("Added {size} screenshot", { size: sizeText(image) }), {
-          id: "adding",
-          ...(border && worthTrimming(border) ? { description: "It has a plain border around it.", action: { label: "Trim it", onClick: () => trim(only, image) } } : {}),
+      const border = arrived.length === 1 ? findTrim(image) : null;
+      if (roomy !== canvas) {
+        tellAdded(arrived, {
+          description: t(roomy.mode === "fit" ? "It is very tall, so the canvas now fits around it." : "It is taller than it is wide, so the canvas is 4:5 now."),
+          action: { label: "Back to 16:9", onClick: () => edit((bench) => ({ ...bench, look: { ...bench.look, canvas } })) },
         });
-      } else if (shots.length) toast.success(plural(shots.length, "Added {count} screenshot", "Added {count} screenshots"), { id: "adding" });
-      else toast.dismiss("adding");
+      } else if (border && worthTrimming(border)) tellAdded(arrived, { description: t("It has a plain border around it."), action: { label: "Trim it", onClick: () => trim(first, image) } });
+      else tellAdded(arrived);
+    };
 
-      if (bad.length === 1) toast.error(bad[0].reason, { description: bad[0].name });
-      else if (bad.length) toast.error(plural(bad.length, "{count} file could not be opened", "{count} files could not be opened"), { description: bad.map(({ name }) => name).join(", ") });
-      if (files.length > room) toast.info(t("There is room for {count} screenshots. The rest was left out.", { count: MAX_SHOTS }));
+    const saveProject: Actions["saveProject"] = async (clean = false) => {
+      const [all, title] = [project(), shotTitle(now.current.shot)];
+      try {
+        const file = await packProject(clean ? await onlyVisible(all, (shot) => pictureNow(shot, fonts.current), shotTitle) : all);
+        const name = fileName(nameWith(title, clean ? "-redacted" : ""), PROJECT_ENDING, "screenshot");
+        const more = !clean && all.shots.some(holdsMore);
+        save(file, name, { quiet: more });
+        // The kit's own message has no room for a warning.
+        if (more)
+          toast.warning(t("Saved {name}", { name }), {
+            id: "saved",
+            description: said(t("The file is {size} and still holds everything that is hidden or cropped away.", { size: readableSize(file.size) }), t("To share, export the picture.")),
+            duration: 14_000,
+            action: { label: "Save without it", onClick: () => void saveProject(true) },
+          });
+      } catch (error) {
+        toast.error("The project could not be saved.", { description: error instanceof Error ? error.message : undefined });
+      }
     };
 
     const take: Actions["take"] = async (files, how) => {
@@ -167,9 +179,19 @@ export function useActions(state: BenchState): Actions {
       replaceShot: async (id, file) => {
         try {
           const blob = await ownCopy(file);
-          await decode(blob, file.name);
-          edit((bench) => withShot(bench, id, ({ annotations }) => ({ id, name: stemOf(file.name) || "screenshot", source: { kind: "file", blob }, crop: null, annotations })));
-          toast.success("Replaced the screenshot", { description: "The marks have stayed where they were.", ...takeBack() });
+          const { image, reduced } = await decode(blob, file.name);
+          const last = now.current.bench.shots.find((shot) => shot.id === id);
+          if (!last) return;
+          const before = await wholeNow(last, fonts.current);
+          // The same screen once more is cropped the same way. In a picture of another size the crop would mean something else.
+          const alike = before.width === image.width && before.height === image.height;
+          edit((bench) =>
+            withShot(bench, id, (shot) => {
+              const { crop, annotations } = alike ? shot : recropped(shot, before, null);
+              return { id, name: stemOf(file.name) || "screenshot", source: { kind: "file", blob }, crop, annotations };
+            }),
+          );
+          toast.success("Replaced the screenshot", { description: said(reduced && scaledDown(image), last.annotations.length > 0 && t("The marks have stayed where they were.")), ...takeBack() });
         } catch (error) {
           toast.error(reasonOf(error), { description: file.name });
         }
@@ -189,10 +211,7 @@ export function useActions(state: BenchState): Actions {
         }
       },
       removeBackdrop: () => edit((bench) => ({ ...bench, backdrop: null })),
-      saveProject: async () => {
-        const { name } = now.current.shot;
-        save(await packProject(project()), fileName(name, PROJECT_ENDING, "screenshot"));
-      },
+      saveProject,
       startAgain: () => {
         const before = project();
         now.current.exchange({ ...freshBench(), current: FIRST });

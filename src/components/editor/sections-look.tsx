@@ -1,17 +1,17 @@
 "use client";
-import { ImagePlus, Trash2 } from "lucide-react";
-import { type FormEvent, useDeferredValue, useMemo, useState } from "react";
+import { BookmarkPlus, ImagePlus, X } from "lucide-react";
+import { useDeferredValue, useMemo } from "react";
 import { Scene } from "@/components/picture/scene";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { IMAGE_ACCEPT } from "@/lib/pictures";
 import { gradientPresets, meshPresets, patternPresets, solidSwatches } from "@/lib/shot/backgrounds";
-import { applyStyle, defaultLook, defaultStyle, newId, shadowPresets, styleOf, withFrame } from "@/lib/shot/defaults";
+import { applyStyle, defaultLook, defaultStyle, shadowPresets, withFrame } from "@/lib/shot/defaults";
 import { wornLook } from "@/lib/shot/describe";
 import { frameOptions, framePaints } from "@/lib/shot/frames";
 import { measurePalette } from "@/lib/shot/image";
 import { hasBackdrop, suggestBackdrops } from "@/lib/shot/palette";
-import { builtInPresets, loadUserPresets, wearing } from "@/lib/shot/presets";
+import { builtInPresets, loadUserPresets, MOST_LOOKS, wearing } from "@/lib/shot/presets";
 import type { Background, BackgroundKind, FrameKind, Look, ShadowPresetId, StylePreset } from "@/lib/shot/types";
 import { Check, Colour, Range, Segments, Words } from "./controls";
 import { useDesk } from "./desk";
@@ -21,39 +21,17 @@ import { useFilePicker } from "./use-file-picker";
 /* Looks */
 
 export function LookShelf() {
-  const { look, looks, small, edit } = useDesk();
+  const { look, looks, keepLooks, setKeeping, small, edit } = useDesk();
   const worn = useMemo(() => wornLook(look, [...looks, ...builtInPresets]), [look, looks]);
   const print = useMemo(() => {
     const plain = defaultLook();
     return new Map([...looks, ...builtInPresets].map((preset) => [preset.id, printOf(applyStyle(plain, preset.style, true))]));
   }, [looks]);
-  const items = (presets: readonly StylePreset[]) =>
-    presets.map((preset) => (
-      <Item key={preset.id} row="look" name={preset.name} own={!preset.builtIn} checked={worn?.id === preset.id} onPick={() => edit((bench) => ({ ...bench, look: wearing(bench.look, preset, looks) }))}>
-        <Scene doc={print.get(preset.id) ?? null} assets={small} />
-      </Item>
-    ));
-  return (
-    <>
-      {looks.length ? <Row name="Your own looks">{items(looks)}</Row> : null}
-      <Row name="Built-in looks">{items(builtInPresets)}</Row>
-    </>
+  const item = (preset: StylePreset) => (
+    <Item key={preset.id} row="look" name={preset.name} own={!preset.builtIn} checked={worn?.id === preset.id} onPick={() => edit((bench) => ({ ...bench, look: wearing(bench.look, preset, looks) }))}>
+      <Scene doc={print.get(preset.id) ?? null} assets={small} />
+    </Item>
   );
-}
-
-export function LookDetails() {
-  const { look, looks, keepLooks, edit } = useDesk();
-  const [name, setName] = useState("");
-  const worn = wornLook(look, [...looks, ...builtInPresets]);
-  const keep = (event: FormEvent) => {
-    event.preventDefault();
-    const title = name.trim() || t("My look");
-    // Another tab may have saved one in the meantime.
-    const others = loadUserPresets();
-    if (!keepLooks([...others, { id: newId(), name: title, style: styleOf(look) }].slice(-60))) return;
-    setName("");
-    toast.success(t("Saved “{name}” on this device", { name: title }));
-  };
   const drop = (preset: StylePreset) => {
     const before = loadUserPresets();
     const place = before.findIndex(({ id }) => id === preset.id);
@@ -61,36 +39,31 @@ export function LookDetails() {
     // It goes back to its place, and whatever has been saved since then stays.
     const putBack = () => {
       const others = loadUserPresets().filter(({ id }) => id !== preset.id);
-      keepLooks([...others.slice(0, place), preset, ...others.slice(place)].slice(-60));
+      keepLooks([...others.slice(0, place), preset, ...others.slice(place)].slice(-MOST_LOOKS));
     };
     toast.success(t("Deleted “{name}”", { name: preset.name }), { action: { label: "Undo", onClick: putBack } });
   };
   return (
     <>
-      <p>A look is everything around your screenshot: the backdrop, the frame, the shadow and the canvas. All screenshots on the bench share it.</p>
-      <form className="keep" onSubmit={keep}>
-        <Words label="Name of your own look" value={name} limit={40} placeholder="My look" onChange={setName} />
-        <button type="submit" className="btn">
-          Save this look
-        </button>
-      </form>
       {looks.length ? (
-        <ul className="own-looks" aria-label="Your own looks">
+        <Row name="Your own looks">
           {looks.map((preset) => (
-            <li key={preset.id} data-user-content="">
-              <span>{preset.name}</span>
-              <button type="button" className="icon-button" aria-label={t("Delete {label}", { label: preset.name })} onClick={() => drop(preset)}>
-                <Trash2 size={18} aria-hidden="true" />
+            <span key={preset.id} className="shot">
+              {item(preset)}
+              <button type="button" className="shot-off" data-user-content="" aria-label={t("Delete {label}", { label: preset.name })} onClick={() => drop(preset)}>
+                <X size={16} aria-hidden="true" />
               </button>
-            </li>
+            </span>
           ))}
-        </ul>
+        </Row>
       ) : null}
-      {worn?.id === "gallery" ? null : (
-        <button type="button" className="text-button" onClick={() => edit((bench) => ({ ...bench, look: { ...applyStyle(bench.look, defaultStyle, true), canvas: bench.look.canvas } }))}>
-          Back to the first look
-        </button>
-      )}
+      <Row name="Built-in looks">{builtInPresets.map(item)}</Row>
+      <button type="button" className="item item-add item-keep" onClick={() => setKeeping(true)}>
+        <span className="print">
+          <BookmarkPlus size={24} aria-hidden="true" />
+        </span>
+        <span className="item-name">Save this look</span>
+      </button>
     </>
   );
 }

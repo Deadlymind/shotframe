@@ -1,6 +1,7 @@
 "use client";
 import { t } from "@/i18n";
 import { isWriting, useCommands } from "@/kit";
+import { holdsMore } from "@/lib/shot/clean";
 import { builtInPresets, wearing } from "@/lib/shot/presets";
 import { useLocale } from "@/use-locale";
 import { focusStage, useDesk } from "./desk";
@@ -44,6 +45,7 @@ export function useEditorCommands(exporter: Exporter, pick: () => void): void {
     { id: "add", title: t("Add screenshots"), group: file, keys: "mod+o", run: pick, also: "open image upload" },
     { id: "paste", title: t("Paste from clipboard"), group: file, run: () => void desk.pasteFromClipboard() },
     { id: "save-project", title: t("Save project"), group: file, keys: "mod+shift+s", run: () => void desk.saveProject() },
+    { id: "save-clean", title: t("Save project without hidden areas"), group: file, when: shots.some(holdsMore), run: () => void desk.saveProject(true), also: "redacted share cropped" },
     { id: "again", title: t("Start again"), group: file, run: desk.startAgain, also: "new clear" },
 
     { id: "undo", title: t("Undo"), group: work, keys: "mod+z", when: desk.canUndo, run: desk.undo },
@@ -62,9 +64,10 @@ export function useEditorCommands(exporter: Exporter, pick: () => void): void {
 
     { id: "next", title: t("Next screenshot"), group: view, keys: ["]", "pagedown"], when: shots.length > 1 && !cropping, run: () => turn(1) },
     { id: "previous", title: t("Previous screenshot"), group: view, keys: ["[", "pageup"], when: shots.length > 1 && !cropping, run: () => turn(-1) },
-    { id: "away", title: t("Step back and look"), group: view, keys: ".", when: ready && !cropping, run: () => (away ? comeBack() : desk.setAway(true)), also: "preview full screen" },
+    { id: "away", title: t("Preview"), group: view, keys: ".", when: ready && !cropping, run: () => (away ? comeBack() : desk.setAway(true)), also: "step back look full screen" },
 
     ...sections.map(({ id, name }) => ({ id: `section-${id}`, title: t(name), group: change, run: () => (desk.section === id ? undefined : desk.openSection(id)) })),
+    { id: "keep-look", title: t("Save this look"), group: looks, run: () => desk.setKeeping(true), also: "preset own" },
     ...builtInPresets.map((preset) => ({
       id: `look-${preset.id}`,
       title: t("Look: {name}", { name: t(preset.name) }),

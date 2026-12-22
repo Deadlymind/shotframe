@@ -1,14 +1,16 @@
 "use client";
-import { ChevronDown, ChevronLeft, ChevronRight, CircleStop, ClipboardCopy, ClipboardPaste, Download, FolderOpen, Images, ImagePlus, ListRestart, Package, Redo2, Save, Undo2 } from "lucide-react";
+import { type CSSProperties, useRef } from "react";
+import { ChevronDown, ChevronLeft, ChevronRight, CircleStop, ClipboardCopy, ClipboardPaste, Download, FolderOpen, Images, ImagePlus, ListRestart, Package, Redo2, Save, ShieldCheck, Undo2 } from "lucide-react";
 import { closeFlyout, Flyout } from "@/components/site/flyout";
 import { t } from "@/i18n";
+import { holdsMore } from "@/lib/shot/clean";
 import { PROJECT_ENDING } from "@/lib/shot/project";
 import { formatInfo } from "@/lib/shot/export";
 import { samples } from "@/lib/shot/samples";
+import { shotTitle } from "@/lib/titles";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
 import { ExportPanel, exportLabel } from "./export-panel";
-import { shotTitle } from "./use-actions";
 import type { Exporter } from "./use-export";
 import { useFilePicker } from "./use-file-picker";
 
@@ -57,7 +59,8 @@ function AddMenu({ onPick }: { onPick: () => void }) {
 
 function ProjectMenu() {
   useLocale();
-  const { openProject, saveProject, startAgain, savedAt, refused } = useDesk();
+  const { bench, openProject, saveProject, startAgain, savedAt, refused } = useDesk();
+  const more = bench.shots.some(holdsMore);
   const picker = useFilePicker(`.${PROJECT_ENDING}`, (file) => void openProject(file));
   return (
     <>
@@ -83,6 +86,14 @@ function ProjectMenu() {
             Save project <small>One file with all screenshots, crops, marks and the look. It holds the originals, with everything you have hidden.</small>
           </span>
         </button>
+        {more ? (
+          <button type="button" className="menu-item" onClick={then(() => void saveProject(true))}>
+            <ShieldCheck size={20} aria-hidden="true" />
+            <span>
+              Save without hidden areas <small>What is covered, blurred, pixelated or cropped away is gone from this file for good.</small>
+            </span>
+          </button>
+        ) : null}
         <button type="button" className="menu-item" onClick={then(startAgain)}>
           <ListRestart size={20} aria-hidden="true" />
           <span>Start again</span>
@@ -134,39 +145,39 @@ function Switcher() {
   );
 }
 
-/** What concerns the whole piece of work. The export is always at the end of it. */
-export function Bar({ exporter, onPick }: { exporter: Exporter; onPick: () => void }) {
+/**
+ * The export and its settings. While it draws, the button stays where it is and fills up, so that a double click
+ * hits nothing else. Stop lies over the settings, which cannot change anything in the meantime.
+ */
+function Exporting({ exporter }: { exporter: Exporter }) {
   useLocale();
-  const { undo, redo, canUndo, canRedo } = useDesk();
-  const { options, running, stop, start, copyImage, ready, tooLarge, count } = exporter;
+  const { options, running, stop, start, ready, count } = exporter;
+  const main = useRef<HTMLButtonElement>(null);
+  const many = running !== null && running.count > 1;
   return (
-    <div className="bar" role="group" aria-label="Work">
-      <AddMenu onPick={onPick} />
-      <ProjectMenu />
-      <button type="button" className="icon-button" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}>
-        <Undo2 size={20} aria-hidden="true" className="flips" />
-      </button>
-      <button type="button" className="icon-button" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={redo}>
-        <Redo2 size={20} aria-hidden="true" className="flips" />
-      </button>
-      <Switcher />
-      <button type="button" className="btn bar-copy" aria-label="Copy image" title="Copy image" disabled={!ready || tooLarge || running !== null} onClick={() => void copyImage()}>
-        <ClipboardCopy size={20} aria-hidden="true" />
-      </button>
-      <div className="bar-export">
-        {running ? (
-          <button type="button" className="btn btn-main" onClick={stop}>
-            <CircleStop size={20} aria-hidden="true" />
+    <div className="bar-export">
+      <button
+        ref={main}
+        type="button"
+        className="btn btn-main bar-run"
+        disabled={!ready}
+        aria-disabled={running ? true : undefined}
+        aria-busy={running ? true : undefined}
+        data-many={many || undefined}
+        style={running ? ({ "--done": many ? running.done / running.count : 1 } as CSSProperties) : undefined}
+        onClick={() => void start()}
+      >
+        <Download size={20} aria-hidden="true" />
+        <span className="steady">
+          <span data-user-content="">{exportLabel(running?.count ?? count)}</span>
+          {many ? (
             <span className="num" data-user-content="">
-              {running.count > 1 ? t("Stop, {done} of {count}", running) : t("Exporting…")}
+              {t("{number} of {count}", { number: Math.min(running.done + 1, running.count), count: running.count })}
             </span>
-          </button>
-        ) : (
-          <button type="button" className="btn btn-main" disabled={!ready} onClick={() => void start()}>
-            <Download size={20} aria-hidden="true" />
-            <span data-user-content="">{exportLabel(count)}</span>
-          </button>
-        )}
+          ) : null}
+        </span>
+      </button>
+      <div className="bar-side">
         <Flyout
           className="btn bar-options"
           title="Export options"
@@ -183,7 +194,45 @@ export function Bar({ exporter, onPick }: { exporter: Exporter; onPick: () => vo
         >
           <ExportPanel exporter={exporter} />
         </Flyout>
+        {many ? (
+          <button
+            type="button"
+            className="btn bar-stop"
+            aria-label="Stop the export"
+            title="Stop the export"
+            onClick={() => {
+              main.current?.focus();
+              stop();
+            }}
+          >
+            <CircleStop size={22} aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
+    </div>
+  );
+}
+
+/** What concerns the whole piece of work. The export is always at the end of it. */
+export function Bar({ exporter, onPick }: { exporter: Exporter; onPick: () => void }) {
+  useLocale();
+  const { undo, redo, canUndo, canRedo } = useDesk();
+  const { running, copyImage, ready } = exporter;
+  return (
+    <div className="bar" role="group" aria-label="Work">
+      <AddMenu onPick={onPick} />
+      <ProjectMenu />
+      <button type="button" className="icon-button" aria-label="Undo" title="Undo" disabled={!canUndo} onClick={undo}>
+        <Undo2 size={20} aria-hidden="true" className="flips" />
+      </button>
+      <button type="button" className="icon-button" aria-label="Redo" title="Redo" disabled={!canRedo} onClick={redo}>
+        <Redo2 size={20} aria-hidden="true" className="flips" />
+      </button>
+      <Switcher />
+      <button type="button" className="btn bar-copy" aria-label="Copy image" title="Copy image" disabled={!ready || running !== null} onClick={() => void copyImage()}>
+        <ClipboardCopy size={20} aria-hidden="true" />
+      </button>
+      <Exporting exporter={exporter} />
     </div>
   );
 }

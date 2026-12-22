@@ -32,7 +32,7 @@ A framing shop for screenshots. Hang a plain screenshot on a painted wall, try f
 **Nothing gets lost**
 
 - The work is kept in the browser, and 120 steps can be undone. With two tabs open, neither writes over the other: the editor offers the other version on the next visit.
-- A project file holds the screenshots, crops, marks and look, to go on elsewhere.
+- A project file holds the screenshots, crops, marks and look, to go on elsewhere. It can also be saved without the hidden areas, to pass it on.
 - Every tool works with the mouse, with fingers and with the keyboard. Press `?` for the shortcuts and Ctrl+K for all commands.
 - 20 languages, light and dark, and it works offline once it has been opened.
 
@@ -48,7 +48,7 @@ Next.js 16 as a static export, React 19, TypeScript, Canvas 2D and plain CSS. Th
 - **Places are fractions.** Marks are stored relative to the screenshot. They stay in place when the canvas, the frame or the crop changes, and `remapAnnotations` moves them when a crop does.
 - **Tilt.** The flat card is warped through a small mesh of triangles. The inverse of the same matrix maps a pointer back to the screenshot, so marks can be drawn on a tilted picture.
 - **Colours.** `measurePalette` counts the colours of the screenshot in OKLab, and `suggestBackdrops` mixes five backdrops that keep enough contrast to it.
-- **Redaction.** Blur, pixelate and cover work on the pixels of the screenshot before anything else is drawn on it. The magnifier and the spotlight only ever see the covered version.
+- **Redaction.** `hiddenCopy` makes a copy of the screenshot in which the hidden pixels no longer exist, and everything else is drawn from that copy: the frame, the magnifier, the spotlight and the file. Covers go in first and last, and blur and pixelation are computed from the copy as it stands, so no order of marks can bring anything back.
 - **ZIP and project files.** `zip.ts` reads and writes ZIP files without a dependency. A project is a ZIP with the original images and one JSON file, which is checked field by field when it is opened.
 - **The wall.** The workspace takes the average colour of the backdrop and picks ink or chalk for the text on it, whichever is easier to read.
 
@@ -61,7 +61,7 @@ src/
     picture/           Canvases that draw a document at the size of their box
     site/              Header, footer, sheets, saved work
   lib/
-    bench.ts           The screenshots on the bench and what undo reaches
+    bench.ts           The screenshots in the work and what undo reaches
     draft.ts, kept.ts  What is kept between visits, also with two tabs open
     shot/              The engine: types, layout, frames, backdrops, marks,
                        redaction, palette, crop, export, ZIP, projects
@@ -88,7 +88,7 @@ npm run e2e        # browser tests against out/
 
 ## Limits
 
-- Screenshots larger than 6000 pixels on the longer side are scaled down when they are opened. Files over 60 MB are refused.
-- The canvas has up to 4096 pixels on each side, and an export up to 64 megapixels.
+- Screenshots with more than 40 megapixels are scaled down when they are opened, whatever their shape. Files over 60 MB are refused.
+- A canvas of your own has up to 4096 pixels on each side, and an export up to 64 megapixels. "Fit to image" keeps the original resolution up to that limit and shows the percentage beyond it.
 - Labels use the fonts of the device, except for the wide title font. Text can look slightly different on another computer. The exported picture never changes.
 - Copying a picture needs a browser that can write images to the clipboard.

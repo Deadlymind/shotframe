@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { annBounds, annHandles, annotationAt, defaultAnnotationAt, evenly, hitTest, moveAnnotation, nudgeSize, resizeAnnotation } from "./annotations";
-import { createAnnotation, toolLabels } from "./defaults";
-import { annotationUnit } from "./geometry";
-import type { Annotation, AnnotationType } from "./types";
+import { annBounds, annHandles, annotationAt, defaultAnnotationAt, evenly, hitTest, moveAnnotation, nudgeSize, overhang, paintedBounds, resizeAnnotation } from "./annotations";
+import { createAnnotation, defaultLook, toolLabels, withFrame } from "./defaults";
+import { annotationUnit, computeLayout } from "./geometry";
+import type { Annotation, AnnotationType, LayoutSettings } from "./types";
 
 const [iw, ih] = [1000, 1000];
 const box = (over: Partial<Annotation> & { id: string }) => ({ type: "rect", color: "#e8344a", x: 0.2, y: 0.2, w: 0.6, h: 0.6, width: 5, fill: false, ...over }) as Annotation;
@@ -75,6 +75,49 @@ describe("placing and changing marks", () => {
   it("grows with Alt and an arrow key, but never to nothing", () => {
     expect(nudgeSize(box({ id: "b", w: 0.006 }), -0.005, 0)).toMatchObject({ w: 0.005 });
     expect(nudgeSize(createAnnotation("step", 0, 0, "#e8344a", []), 0.005, 0)).toMatchObject({ size: 48 });
+  });
+});
+
+describe("marks that hang over the edge", () => {
+  const plain = withFrame(defaultLook(), "none");
+  const layoutWith = (change: Partial<LayoutSettings> = {}) => computeLayout({ ...plain, layout: { ...plain.layout, ...change }, annotations: [] }, { width: iw, height: ih });
+  const NOTHING = { l: 0, t: 0, r: 0, b: 0 };
+
+  it("get as much room as they paint", () => {
+    const layout = layoutWith();
+    const step = { ...createAnnotation("step", 1, 0.5, "#e8344a", []), size: 100 } as Annotation;
+    expect(overhang([step], layout)).toEqual({ ...NOTHING, r: expect.closeTo(50 * annotationUnit(iw, ih) * layout.s, 6) });
+    expect(overhang([{ ...step, x: 0.5 } as Annotation], layout)).toEqual(NOTHING);
+  });
+
+  it("include the head of an arrow and the ring of a lens", () => {
+    const arrow = { ...createAnnotation("arrow", 0.5, 0.5, "#e8344a", []), x2: 1, y2: 0.5, width: 10 } as Annotation;
+    expect(paintedBounds(arrow, iw, ih).x + paintedBounds(arrow, iw, ih).w).toBeGreaterThan(iw + 10);
+    const lens = { ...createAnnotation("magnifier", 0.5, 0.5, "#e8344a", []), sx: 0, sy: 0 } as Annotation;
+    const bounds = paintedBounds(lens, iw, ih);
+    expect(bounds.x).toBeLessThan(0);
+    expect(bounds.x + bounds.w).toBeGreaterThan(500 + (220 * annotationUnit(iw, ih)) / 2);
+  });
+
+  it("do not count when they belong to the picture itself", () => {
+    const wide = (type: AnnotationType) => box({ id: type, type, x: -1, w: 3 } as Partial<Annotation> & { id: string });
+    expect(overhang((["cover", "blur", "pixelate", "spotlight", "highlight"] as const).map(wide), layoutWith())).toEqual(NOTHING);
+  });
+
+  it("never bring a tilted card behind the camera", () => {
+    const far = { ...createAnnotation("arrow", -50, -50, "#e8344a", []), x2: 50, y2: 50 } as Annotation;
+    for (const change of [{}, { tiltX: 60, tiltY: 60, perspective: 100 }, { tiltY: -20 }]) {
+      const layout = layoutWith(change);
+      const { l, t, r, b } = overhang([far], layout);
+      const depths = [
+        [-l, -t],
+        [layout.cardW + r, -t],
+        [-l, layout.cardH + b],
+        [layout.cardW + r, layout.cardH + b],
+      ].map(([x, y]) => layout.M[6] * x + layout.M[7] * y + layout.M[8]);
+      expect(Math.min(...depths)).toBeGreaterThan(0.05);
+      expect(l).toBeGreaterThan(0);
+    }
   });
 });
 

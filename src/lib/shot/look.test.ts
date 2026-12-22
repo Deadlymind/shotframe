@@ -64,6 +64,22 @@ describe("trying on a look", () => {
   });
 });
 
+describe("looks from before the texts could follow the backdrop", () => {
+  const old = (enabled: boolean) => sanitizeStyle({ background: { kind: "solid", color: "#003347" }, caption: { enabled, color: "#14153a" }, watermark: { enabled, color: "#14153a" } });
+
+  it("keep the colours that somebody has seen on them", () => {
+    expect(old(true).caption).toMatchObject({ color: "#14153a", autoColor: false });
+    expect(old(true).watermark.autoColor).toBe(false);
+  });
+
+  it("follow it as soon as a text is turned on for the first time", () => {
+    expect(old(false).caption.autoColor).toBe(true);
+    expect(old(false).watermark.autoColor).toBe(true);
+    expect(sanitizeStyle({ caption: { enabled: true, autoColor: true } }).caption.autoColor).toBe(true);
+    expect(sanitizeStyle({ caption: { enabled: false, autoColor: false } }).caption.autoColor).toBe(false);
+  });
+});
+
 describe("stored looks that are not what they should be", () => {
   it("lose numbers that would freeze the page", () => {
     const style = sanitizeStyle({ canvas: { mode: "custom", width: 1e9, height: -4 }, layout: { scale: 1e6, radius: -3 }, shadow: { blur: 1e9 }, border: { width: 1e4 } });

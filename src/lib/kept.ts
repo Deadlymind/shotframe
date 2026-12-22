@@ -1,17 +1,15 @@
 // The work in progress as it lies in this browser. The kit stores the look and the marks, and when ShotFrame is open in
 // two tabs it puts the version of the other tab aside instead of writing over it. The pictures are stored here, in one
 // place for both versions.
-import { readKey, removeKey, writeKey } from "@/kit";
-import { asideOf } from "@/kit/keep";
+import { asideOf, readKey, removeKey, writeKey } from "@/kit";
 import { DRAFT, DRAFT_PICTURES, listOf, noteDraft, picturesOf, type StoredBench, type StoredPictures, unpackBench } from "./draft";
 import { HANDOVER } from "./handover";
 
-const OTHER = asideOf(DRAFT);
 /** How the kit stores a draft. */
 type StoredDraft = { value?: StoredBench };
 
 /** The newest version and the one of another tab, if there are any. */
-const versions = () => Promise.all([DRAFT, OTHER].map((key) => readKey<StoredDraft>(key)));
+const versions = () => Promise.all([DRAFT, asideOf(DRAFT)].map((key) => readKey<StoredDraft>(key)));
 
 export async function readPictures(): Promise<StoredPictures> {
   return (await readKey<StoredPictures>(DRAFT_PICTURES)) ?? {};
@@ -40,7 +38,8 @@ export async function countWork(): Promise<{ shots: number; other: boolean }> {
   return { shots: newest?.value?.shots?.length ?? 0, other: Boolean(other) };
 }
 
+/** The version of the other tab goes with the draft. */
 export async function clearWork(): Promise<void> {
-  await Promise.all([DRAFT, OTHER, DRAFT_PICTURES, HANDOVER].map((key) => removeKey(key)));
+  await Promise.all([DRAFT, DRAFT_PICTURES, HANDOVER].map((key) => removeKey(key)));
   noteDraft(false);
 }

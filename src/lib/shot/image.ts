@@ -1,11 +1,11 @@
+import { draws } from "./canvas";
 import { rgbToHex } from "./color";
 import { cropPixels } from "./crop";
+import { keptSize, MAX_IMAGE_PIXELS, sizedSvg } from "./intake";
 import { paletteOf, type Swatch } from "./palette";
 import { trimmedRect } from "./trim";
 import type { Rect, ShotImage } from "./types";
 
-/** Pictures larger than this on their longer side are scaled down when they are added. */
-export const MAX_IMAGE_SIDE = 6000;
 export const MAX_FILE_BYTES = 60 * 1024 * 1024;
 
 let versionCounter = 0;
@@ -45,16 +45,20 @@ export function imageFromCanvas(canvas: HTMLCanvasElement, name: string): ShotIm
 }
 
 function toCanvas(source: CanvasImageSource, width: number, height: number): { canvas: HTMLCanvasElement; reduced: boolean } {
-  const ratio = Math.min(1, MAX_IMAGE_SIDE / Math.max(width, height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width * ratio));
-  canvas.height = Math.max(1, Math.round(height * ratio));
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("This browser could not create a canvas.");
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return { canvas, reduced: ratio < 1 };
+  // Where the browser cannot draw that many pixels, on some phones for example, it is asked for fewer.
+  for (let most = MAX_IMAGE_PIXELS; most > 2_000_000; most /= 2.5) {
+    const size = keptSize({ width, height }, most);
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx || !draws(ctx)) continue;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    return { canvas, reduced: size.reduced };
+  }
+  throw new Error("This browser could not create a canvas.");
 }
 
 function decodeWithElement(blob: Blob): Promise<HTMLImageElement> {
@@ -90,11 +94,11 @@ export const stemOf = (name: string): string => name.replace(/\.[a-z0-9]+$/i, ""
 export async function loadImage(source: Blob, name: string): Promise<{ image: ShotImage; reduced: boolean }> {
   if (source.size > MAX_FILE_BYTES) throw new Error("That image is larger than 60 MB.");
   // Some systems hand over SVG files without a type, and an image element only draws them with one.
-  const blob = !source.type && /\.svg$/i.test(name) ? new Blob([source], { type: "image/svg+xml" }) : source;
+  const drawing = source.type === "image/svg+xml" || (!source.type && /\.svg$/i.test(name));
   let result: { canvas: HTMLCanvasElement; reduced: boolean } | null = null;
-  if (typeof createImageBitmap === "function" && blob.type !== "image/svg+xml") {
+  if (typeof createImageBitmap === "function" && !drawing) {
     try {
-      const bitmap = await createImageBitmap(blob);
+      const bitmap = await createImageBitmap(source);
       result = toCanvas(bitmap, bitmap.width, bitmap.height);
       bitmap.close();
     } catch {
@@ -102,10 +106,9 @@ export async function loadImage(source: Blob, name: string): Promise<{ image: Sh
     }
   }
   if (!result) {
-    const img = await decodeWithElement(blob);
-    const w = img.naturalWidth || 1200;
-    const h = img.naturalHeight || 800;
-    result = toCanvas(img, w, h);
+    const sized = drawing ? sizedSvg(await source.text()) : null;
+    const img = await decodeWithElement(drawing ? new Blob([sized?.svg ?? source], { type: "image/svg+xml" }) : source);
+    result = toCanvas(img, sized?.width ?? (img.naturalWidth || 1200), sized?.height ?? (img.naturalHeight || 800));
   }
   return { image: imageFromCanvas(result.canvas, stemOf(name) || "screenshot"), reduced: result.reduced };
 }

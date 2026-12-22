@@ -93,9 +93,56 @@ body:has(.room) .k-shortcut-groups {
 .bar-export {
   display: flex;
 }
+.bar-side {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
 .bar .bar-options {
   gap: 6px;
   padding-inline: 12px 10px;
+  border-inline-start: 0;
+}
+/* While it draws, a strip of tangerine fills the foot of the button. */
+.bar-run {
+  position: relative;
+}
+.bar-run[aria-busy] {
+  cursor: progress;
+}
+.bar-run[aria-busy]::after {
+  content: "";
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  width: calc(var(--done) * 100%);
+  height: 6px;
+  background: var(--tangerine);
+}
+.bar-run[aria-busy]:not([data-many])::after {
+  animation: working 0.7s ease-in-out infinite alternate;
+}
+@keyframes working {
+  from {
+    opacity: 0.2;
+  }
+}
+/* Both texts share one place, so the button keeps its width. */
+.steady {
+  display: grid;
+  place-items: center;
+}
+.steady > * {
+  grid-area: 1 / 1;
+}
+.bar-run[data-many] .steady > :first-child,
+.bar-side:has(> .bar-stop) > .bar-options {
+  visibility: hidden;
+}
+.bar .bar-stop {
+  position: absolute;
+  inset: 0;
+  padding: 0;
   border-inline-start: 0;
 }
 
@@ -205,6 +252,9 @@ body:has(.room) .k-shortcut-groups {
 .export-sizes .check .num {
   margin-inline-start: auto;
   white-space: nowrap;
+}
+.export-sizes [data-over] .num {
+  color: var(--alarm);
 }
 .export-file {
   display: grid;
@@ -364,6 +414,14 @@ body:has(.room) .k-shortcut-groups {
   position: relative;
   pointer-events: auto;
 }
+/* Where the file ends, also when its backdrop has the colour of the wall. */
+.sheet::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border: 1px solid color-mix(in srgb, var(--on-wall) 25%, transparent);
+  pointer-events: none;
+}
 .sheet[data-clear][data-drawn] {
   background: repeating-conic-gradient(#ffffff 0 25%, #dcdee9 0 50%) 0 0 / 22px 22px;
 }
@@ -447,6 +505,9 @@ body:has(.room) .k-shortcut-groups {
 }
 .sheet-note > span {
   flex: none;
+}
+.sheet-share {
+  margin-inline-start: 0.6em;
 }
 .sheet-note > .sheet-hint {
   flex: 0 1 auto;
@@ -549,6 +610,8 @@ body:has(.room) .k-shortcut-groups {
 /* The whole screenshot on the cutting table */
 .crop-table {
   position: relative;
+  pointer-events: auto;
+  touch-action: none;
 }
 .crop-table canvas {
   width: 100%;
@@ -568,6 +631,9 @@ body:has(.room) .k-shortcut-groups {
 }
 .crop-area:focus-visible {
   outline: 4px solid #ff7a3d;
+}
+[data-near] :is(.crop-table, .crop-area[data-all]) {
+  cursor: grab;
 }
 .crop-area i {
   position: absolute;
@@ -644,9 +710,10 @@ body:has(.room) .k-shortcut-groups {
   overflow-wrap: anywhere;
 }
 .card-body {
+  --foot: 20px;
   display: grid;
   gap: 15px;
-  padding: 2px 18px 20px;
+  padding: 2px 18px var(--foot);
 }
 .card-body > .text-button {
   justify-self: start;
@@ -882,7 +949,7 @@ body:has(.room) .k-shortcut-groups {
   position: sticky;
   z-index: 2;
   bottom: 0;
-  margin: 0 -18px -20px;
+  margin: 0 -18px calc(var(--foot) * -1);
   padding: 10px 18px 14px;
   border-top: 2px solid var(--line);
   background: var(--paper);
@@ -900,20 +967,19 @@ body:has(.room) .k-shortcut-groups {
   grid-template-columns: 1fr 1.3fr;
   gap: 10px;
 }
-.slip-end .btn,
-.keep .btn {
+.slip-end .btn {
   min-height: 44px;
   padding: 8px 12px;
 }
 .keep {
   display: grid;
-  gap: 8px;
+  gap: inherit;
 }
-.own-looks li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-top: 2px solid var(--line);
+/* Nobody presses Enter on a screen that is only touched. */
+@media (hover: none) {
+  .by-key {
+    display: none;
+  }
 }
 
 /* Things to choose from, standing on the board */
@@ -1143,6 +1209,22 @@ body:has(.room) .k-shortcut-groups {
 .item-add:hover .print {
   background: color-mix(in srgb, var(--on-wall) 10%, transparent);
 }
+/* The way to keep a look is in sight however many of them stand there. */
+.item-keep {
+  position: sticky;
+  z-index: 2;
+  inset-inline-end: -20px;
+  flex: none;
+  margin: -12px -20px -11px auto;
+  padding: 12px 20px 11px 18px;
+  background: var(--wall);
+}
+.item-keep:dir(rtl) {
+  padding: 12px 18px 11px 20px;
+}
+.shelf-more {
+  display: none;
+}
 .shelf-empty {
   align-self: center;
   max-width: 44em;
@@ -1250,7 +1332,7 @@ body:has(.room) .k-shortcut-groups {
   color: inherit;
 }
 
-/* Step back and look */
+/* Only the wall and the picture */
 .room[data-away] {
   grid-template-rows: minmax(0, 1fr);
 }
@@ -1317,7 +1399,6 @@ body:has(.room) .k-shortcut-groups {
   }
   .room {
     --side: 12px;
-    --below: clamp(196px, 40dvh + 24px, 380px);
     min-height: 0;
   }
   .room .site-head {
@@ -1339,23 +1420,22 @@ body:has(.room) .k-shortcut-groups {
     justify-content: flex-start;
   }
   .floor {
-    --dock: var(--below);
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto auto auto;
-  }
-  /* Two rows of tools need some of it. */
-  .floor[data-section="marks"] {
-    --dock: calc(var(--below) - 102px);
   }
   .wall {
     grid-column: 1;
   }
+  /* The picture is as wide as the screen allows. */
   .stage,
   .floor[data-card] .stage {
-    --top: 22px;
-    --foot: 36px;
-    --start: 22px;
-    --end: 22px;
+    --top: 14px;
+    --foot: 42px;
+    --start: 9px;
+    --end: 9px;
+  }
+  .crop-marks {
+    display: none;
   }
   .sheet-note {
     top: calc(100% - 5px);
@@ -1371,15 +1451,18 @@ body:has(.room) .k-shortcut-groups {
   .board {
     grid-row: 4;
   }
+  /* One thing at a time: the shelf, or the settings in its place. Neither is higher than what it holds. */
   .dock {
     display: flex;
     flex-direction: column;
     grid-column: 1;
     grid-row: 3;
     min-height: 0;
-    height: var(--dock);
+    max-height: 40dvh;
   }
-  .floor:not([data-card]) .dock {
+  /* Before anybody has touched the board there is only the wall. */
+  .floor[data-resting]:not([data-card]) .dock,
+  .floor[data-card] .shelf-row {
     display: none;
   }
   .shelf-row {
@@ -1388,27 +1471,105 @@ body:has(.room) .k-shortcut-groups {
     min-height: 0;
     padding: 10px 16px 12px;
   }
-  .floor[data-slip] .shelf-row {
-    display: none;
+  .item-keep {
+    position: static;
+    margin: 0;
+    padding: 0;
+  }
+  .shelf-more {
+    position: sticky;
+    z-index: 2;
+    inset-inline-start: -16px;
+    flex: none;
+    display: grid;
+    margin: -10px -14px -12px -16px;
+    padding: 10px 14px 12px 16px;
+    background: var(--wall);
+  }
+  .shelf-more:dir(rtl) {
+    margin: -10px -16px -12px -14px;
+    padding: 10px 16px 12px 14px;
+  }
+  .shelf-more .print {
+    width: 56px;
+    background: none;
+    border: 2px solid var(--on-wall);
+    box-shadow: none;
+  }
+  .shelf-more .print svg {
+    color: var(--on-wall);
+  }
+  .shelf-row[data-section="marks"] {
+    align-items: center;
+  }
+  .shelf-row[data-section="marks"] .shelf-more {
+    gap: 0;
+  }
+  .shelf-row[data-section="marks"] .shelf-more .print {
+    width: 48px;
+    height: 44px;
+  }
+  .shelf-row[data-section="marks"] .shelf-more .item-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .shelf-empty {
+    font-size: 15px;
+    line-height: 1.35;
   }
   .card {
-    flex: 1;
+    position: relative;
+    flex: 0 1 auto;
+    display: flex;
+    flex-direction: column;
     align-self: stretch;
     width: auto;
+    min-height: 0;
     max-height: none;
     margin: 0;
+    overflow: hidden;
     border-top: 5px solid var(--board);
     box-shadow: inset 0 2px 0 var(--board-line);
   }
   .card > header {
-    padding-block: 4px 2px;
+    position: static;
+    padding-block: 4px 0;
+  }
+  .card-body {
+    --foot: 14px;
+    gap: 12px;
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+  }
+  /* What can be done with a mark stands beside its name. */
+  .mark-deeds {
+    position: absolute;
+    inset: 4px auto auto auto;
+    inset-inline-end: 52px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .mark-deeds .icon-button {
+    width: 44px;
+  }
+  .card:has(.mark-deeds) h2 {
+    margin-inline-end: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .rail {
     display: none;
     grid-row: 2;
     padding: 6px 8px;
   }
-  .floor[data-section="marks"] .rail {
+  .room:not([data-away]) .floor[data-section="marks"]:not([data-card]) .rail {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
@@ -1462,13 +1623,21 @@ body:has(.room) .k-shortcut-groups {
   .colour-value input[type="color"] {
     width: 46px;
   }
+  /* One row, however narrow the screen is. */
   .swatches {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
+    display: flex;
+    gap: 8px;
+    margin-inline: -18px;
+    padding: 5px 18px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .swatches label {
+    flex: 1 0 44px;
   }
   .swatches .pick {
     aspect-ratio: auto;
-    height: 40px;
+    height: 44px;
   }
   .check {
     min-height: 44px;
@@ -1495,20 +1664,6 @@ body:has(.room) .k-shortcut-groups {
     min-height: 44px;
   }
 }
-/* On a phone a wide picture needs only a part of the wall. What is open below it takes the rest. */
-@media (max-width: 619px) and (min-height: 501px) {
-  .floor[data-card]:not([data-crop]) {
-    grid-template-rows: minmax(0, auto) auto minmax(var(--dock), 1fr) auto;
-  }
-  .floor[data-card]:not([data-crop]) .wall::before {
-    content: "";
-    display: block;
-    height: calc((100vw - 44px) * var(--shape, 0.5625) + var(--spare, 84px));
-  }
-  .floor[data-card]:not([data-crop]) .dock {
-    height: auto;
-  }
-}
 /* A tablet has room for two controls side by side. */
 @media (min-width: 620px) and (max-width: 899px) and (min-height: 501px) {
   .card-body {
@@ -1516,7 +1671,7 @@ body:has(.room) .k-shortcut-groups {
     gap: 16px 44px;
     align-items: start;
   }
-  .card-body > :is(p, .deeds, .mark-deeds, .slip-end, .field:has(.segments)) {
+  .card-body > :is(p, .deeds, .slip-end, .keep, .field:has(.segments)) {
     grid-column: 1 / -1;
   }
   .card-body > p {
@@ -1548,9 +1703,6 @@ body:has(.room) .k-shortcut-groups {
   .switcher bdi {
     max-width: 48vw;
   }
-  .room:has(.switcher[data-many]) .wall {
-    --spare: 116px;
-  }
   .room:has(.switcher[data-many]) .stage {
     --top: 54px;
   }
@@ -1569,10 +1721,13 @@ body:has(.room) .k-shortcut-groups {
     display: none;
   }
   /* The format stands here where there is room for it. Otherwise it drops below the edge of the button. */
-  .bar .bar-export .bar-options {
+  .bar-side {
     flex: 0 1000 auto;
-    flex-flow: row-reverse wrap;
     min-width: 42px;
+  }
+  .bar .bar-export .bar-options {
+    flex: 1 1 auto;
+    flex-flow: row-reverse wrap;
     height: 44px;
     padding-block: 0;
     overflow: hidden;
@@ -1635,7 +1790,7 @@ body:has(.room) .k-shortcut-groups {
     grid-area: 1 / 1;
     padding: 4px;
   }
-  .floor[data-section="marks"] .rail {
+  .room:not([data-away]) .floor[data-section="marks"]:not([data-card]) .rail {
     grid: repeat(7, minmax(0, 44px)) / auto-flow 44px;
     align-content: center;
   }
@@ -1646,10 +1801,34 @@ body:has(.room) .k-shortcut-groups {
   .dock {
     grid-area: 1 / 3;
     width: clamp(260px, 36vw, 300px);
-    height: auto;
+    max-height: none;
   }
+  /* Beside the picture the shelf is a bookcase: row below row. */
   .shelf-row {
+    flex: 1;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 14px 12px;
     padding-block: 9px 8px;
+    overflow: hidden auto;
+  }
+  .shelf-row .row {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 14px 12px;
+  }
+  .shelf-row .row[data-rows="2"] {
+    grid: auto-flow / repeat(4, auto);
+  }
+  .shelf-row .marks {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .shelf-row .shelf-more {
+    position: relative;
+    inset: auto;
+    margin: 0;
+    padding: 0;
   }
   .shelf-row :is(.print, .paint, .corner, .corner-map, .outline-box, .specimen) {
     zoom: 0.84;

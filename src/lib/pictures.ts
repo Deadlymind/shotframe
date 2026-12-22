@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { locale } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { decode, decodeSmall } from "./decode";
 import { useFonts } from "./hooks";
@@ -34,6 +35,10 @@ export function useSample(id: SampleId | null): ShotImage | null {
     () => null,
   );
 }
+
+/** The picture of a screenshot before its crop, opened for this moment only. */
+export const wholeNow = async ({ source, name }: Shot, fonts: number): Promise<ShotImage> => (source.kind === "sample" ? sampleImage(source.id, locale(), fonts) : (await decode(source.blob, name)).image);
+export const pictureNow = async (shot: Shot, fonts: number): Promise<ShotImage> => croppedImage(await wholeNow(shot, fonts), shot.crop);
 
 type Opened = { image: ShotImage | null; failed: boolean };
 const WAITING: Opened = { image: null, failed: false };

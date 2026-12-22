@@ -1,6 +1,8 @@
-import { defaultLook, newId } from "./shot/defaults";
+import { canvasPresets, defaultLook, defaultStyle, newId } from "./shot/defaults";
+import { same } from "./shot/describe";
+import { builtInPresets, sameCanvas, wearing } from "./shot/presets";
 import { MAX_SHOTS } from "./shot/project";
-import type { Project, SampleId, Shot } from "./shot/types";
+import type { CanvasSettings, Look, Project, SampleId, Shot } from "./shot/types";
 
 /** What undo reaches: the look, the screenshots and their marks. Which one hangs on the wall is not part of it. */
 export type Bench = Omit<Project, "current">;
@@ -14,6 +16,25 @@ export const freshBench = (sample: SampleId = "dashboard"): Bench => ({ look: de
 
 /** True while nothing but a sample is there and nobody has drawn on it. The first real screenshot takes its place. */
 export const onlySample = ({ shots }: Bench): boolean => shots.length === 1 && shots[0].source.kind === "sample" && !shots[0].annotations.length && !shots[0].crop;
+
+/** A look without the turn that anybody can give a picture in passing. */
+const upright = (look: Look): Look => ({ ...look, layout: { ...look.layout, rotate: 0 } });
+
+/** True for a bench on which there is no work that could be lost: the sample, in one of the built-in looks. */
+export const untouched = (bench: Bench): boolean =>
+  onlySample(bench) && !bench.backdrop && builtInPresets.some((preset) => same(upright(bench.look), upright(wearing(defaultLook(), preset, []))));
+
+/**
+ * The canvas for the first screenshot. On the wide one that every look starts with, a tall screenshot would be tiny.
+ * A canvas that somebody has chosen stays.
+ */
+export function canvasFor({ width, height }: { width: number; height: number }, canvas: CanvasSettings): CanvasSettings {
+  if (height <= width || !sameCanvas(canvas, defaultStyle.canvas)) return canvas;
+  const tall = canvasPresets.find(({ id }) => id === "4:5");
+  // A whole page would only be a strip on it.
+  if (!tall || height > width * 2.4) return { ...canvas, mode: "fit" };
+  return { mode: "preset", presetId: tall.id, width: tall.width, height: tall.height };
+}
 
 /** How many more screenshots fit. */
 export const roomOn = (bench: Bench): number => MAX_SHOTS - (onlySample(bench) ? 0 : bench.shots.length);

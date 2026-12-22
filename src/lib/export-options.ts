@@ -1,6 +1,7 @@
 import { canvasPresets, type CanvasPreset } from "./shot/defaults";
-import { formatInfo, type ExportFormat, type ExportOptions } from "./shot/export";
-import type { CanvasSettings } from "./shot/types";
+import { exportSize, exportTooLarge, formatInfo, type ExportFormat, type ExportOptions } from "./shot/export";
+import { graphemes } from "./shot/text";
+import type { Assets, CanvasSettings, Doc } from "./shot/types";
 
 const STORAGE_KEY = "shotframe:export:v1";
 
@@ -53,9 +54,30 @@ export function toggled(sizes: readonly string[], id: string): string[] {
   return left.length ? left : [AS_SET];
 }
 
-/** The canvases to draw, in the order of the list. Null is the one on the wall. */
-export function canvasesOf(sizes: readonly string[]): (CanvasPreset | null)[] {
-  return [...(sizes.includes(AS_SET) ? [null] : []), ...sizesToPick.filter(({ id }) => sizes.includes(id))];
+const settingsOf = ({ id, width, height }: CanvasPreset): CanvasSettings => ({ mode: "preset", presetId: id, width, height });
+
+/** The same picture on one of the canvases in the list. Null is the one it has on the wall. */
+export const onCanvas = (doc: Doc, canvas: CanvasPreset | null): Doc => (canvas ? { ...doc, canvas: settingsOf(canvas) } : doc);
+
+/** One line of the list: a canvas, the pixels of its file at the chosen scale, and whether a browser can write that many. */
+export type Choice = { id: string; label: string; canvas: CanvasPreset | null; width: number; height: number; tooLarge: boolean };
+
+export function choicesFor(doc: Doc, assets: Assets, scale: number): Choice[] {
+  return [null, ...sizesToPick].map((canvas) => {
+    const picture = onCanvas(doc, canvas);
+    return { id: canvas?.id ?? AS_SET, label: canvas?.label ?? "Current canvas", canvas, ...exportSize(picture, assets, scale), tooLarge: exportTooLarge(picture, assets, scale) };
+  });
 }
 
-export const settingsOf = ({ id, width, height }: CanvasPreset): CanvasSettings => ({ mode: "preset", presetId: id, width, height });
+/** No file name gets longer than this, without its ending. */
+const NAME_LENGTH = 80;
+
+/** A name with something behind it that must not get lost. If both are too long together, the name gives way. */
+export function nameWith(name: string, end: string): string {
+  let short = "";
+  for (const letter of graphemes(name)) {
+    if (short.length + letter.length + end.length > NAME_LENGTH) break;
+    short += letter;
+  }
+  return short.trimEnd() + end;
+}

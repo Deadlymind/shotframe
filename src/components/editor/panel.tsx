@@ -1,12 +1,12 @@
 "use client";
-import { X } from "lucide-react";
-import { useEffect, useRef, type WheelEvent } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
+import { type ComponentType, useEffect, useRef, type WheelEvent } from "react";
 import { rtl } from "@/i18n";
 import { useLocale } from "@/use-locale";
-import { useDesk } from "./desk";
+import { focusSoon, useDesk } from "./desk";
 import { sections } from "./sections";
 import { ShotsShelf } from "./sections-bench";
-import { CropSlip, MarkSlip, ToolSlip, useSlip } from "./slips";
+import { useSlip } from "./slips";
 import { Toolbar } from "./toolbar";
 
 /** A wheel that only turns up and down moves a row sideways. */
@@ -18,7 +18,7 @@ function roll({ deltaX, deltaY, deltaMode, shiftKey, ctrlKey }: WheelEvent, row:
 
 /** What stands on the skirting board: the things to choose from in the open section. */
 export function Shelf({ onAdd }: { onAdd: () => void }) {
-  const { section } = useDesk();
+  const { section, setAdjusting } = useDesk();
   const shelf = useRef<HTMLDivElement>(null);
   const open = sections.find(({ id }) => id === section);
 
@@ -28,39 +28,70 @@ export function Shelf({ onAdd }: { onAdd: () => void }) {
     const chosen = box?.querySelector<HTMLElement>(":checked + .pick, .pick[aria-pressed=true]");
     if (!box) return;
     if (!chosen) {
-      box.scrollLeft = 0;
+      box.scrollTo(0, 0);
       return;
     }
-    const { left, width } = chosen.getBoundingClientRect();
+    const { left, top, width, height } = chosen.getBoundingClientRect();
     const frame = box.getBoundingClientRect();
-    box.scrollLeft += left + width / 2 - frame.left - frame.width / 2;
+    box.scrollBy(left + width / 2 - frame.left - frame.width / 2, top + height / 2 - frame.top - frame.height / 2);
   }, [section]);
 
   if (!open) return null;
   return (
     <div ref={shelf} className="shelf-row" role="region" aria-label={open.name} data-section={open.id} onWheel={(event) => roll(event, shelf.current)}>
+      {open.Details ? (
+        // Only on a phone. In a wide window the settings lie beside the picture anyway.
+        <button
+          type="button"
+          className="item shelf-more"
+          onClick={() => {
+            setAdjusting(true);
+            focusSoon(".placard .icon-button");
+          }}
+        >
+          <span className="print">
+            <SlidersHorizontal size={24} aria-hidden="true" />
+          </span>
+          <span className="item-name">Settings</span>
+        </button>
+      ) : null}
       {open.Shelf ? <open.Shelf /> : <ShotsShelf onAdd={onAdd} />}
     </div>
   );
 }
 
-/** The card next to the picture: the fine controls of the open section, or of what is in hand. */
-export function Placard() {
-  const { section, openSection, cropping, selected } = useDesk();
+type Card = { title: string; /** Written by the visitor. */ own: boolean; /** Something is in hand, and the card is about that. */ slip: boolean; /** Another one starts afresh. */ id: string; Body: ComponentType; close: () => void };
+
+/** The card beside the picture: the settings of what is in hand, or else of the open section. */
+export function useCard(): Card | null {
+  const { section, openSection, adjusting, setAdjusting } = useDesk();
   const slip = useSlip();
   const open = sections.find(({ id }) => id === section);
-  if (!slip && !open) return null;
-  const title = slip ? slip.title : (open?.name ?? "");
+  if (slip) return { ...slip, slip: true };
+  if (!open?.Details || !adjusting) return null;
+  const close = () => {
+    // On a phone the shelf comes back. In a wide window it stands there all the time, so both go.
+    if (document.querySelector(".shelf-row")?.getClientRects().length) openSection(open.id);
+    else {
+      setAdjusting(false);
+      focusSoon(".shelf-more");
+    }
+  };
+  return { title: open.name, own: false, slip: false, id: open.id, Body: open.Details, close };
+}
+
+export function Placard({ card }: { card: Card }) {
+  const { title, own, id, Body, close } = card;
   return (
-    <section className="placard card" aria-label="Settings" data-slip={slip ? "" : undefined}>
+    <section className="placard card" aria-label="Settings">
       <header>
-        <h2 data-user-content={slip?.own ? "" : undefined}>{title}</h2>
-        <button type="button" className="icon-button" aria-label="Close" title="Close" onClick={() => (slip ? slip.close() : open && openSection(open.id))}>
+        <h2 data-user-content={own ? "" : undefined}>{title}</h2>
+        <button type="button" className="icon-button" aria-label="Close" title="Close" onClick={close}>
           <X size={20} aria-hidden="true" />
         </button>
       </header>
-      <div className="card-body" key={slip ? (selected?.id ?? title) : section}>
-        {cropping ? <CropSlip /> : selected ? <MarkSlip /> : slip ? <ToolSlip /> : open ? <open.Details /> : null}
+      <div className="card-body" key={id}>
+        <Body />
       </div>
     </section>
   );

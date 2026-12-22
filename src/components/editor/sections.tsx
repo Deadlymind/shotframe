@@ -4,12 +4,12 @@ import { plural, t } from "@/i18n";
 import { fonts } from "@/lib/shot/defaults";
 import { backdropFacts, canvasName, frameName, shadowName, wornLook } from "@/lib/shot/describe";
 import { builtInPresets } from "@/lib/shot/presets";
+import { sizeText } from "@/lib/titles";
 import type { Desk, SectionId } from "./desk";
 import { MarksDetails, MarksShelf, ShotsDetails } from "./sections-bench";
-import { BackdropDetails, BackdropShelf, FrameDetails, FrameShelf, LookDetails, LookShelf, ShadowDetails, ShadowShelf } from "./sections-look";
+import { BackdropDetails, BackdropShelf, FrameDetails, FrameShelf, LookShelf, ShadowDetails, ShadowShelf } from "./sections-look";
 import { CanvasDetails, CanvasShelf, HangDetails, hangingName, HangShelf, SpacingDetails, SpacingShelf } from "./sections-place";
 import { CaptionDetails, CaptionShelf, WatermarkDetails, WatermarkShelf, watermarkPlace } from "./sections-words";
-import { sizeText } from "./use-actions";
 
 type Section = {
   id: SectionId;
@@ -18,13 +18,13 @@ type Section = {
   now: (desk: Desk) => string;
   /** The things to choose from. The screenshots stand on a shelf of their own, because it can add some. */
   Shelf: ComponentType | null;
-  /** The fine controls. */
-  Details: ComponentType;
+  /** The fine controls. The looks have none. */
+  Details: ComponentType | null;
 };
 
 /** Everything that can be changed about the picture, in the order in which people usually need it. */
 export const sections: Section[] = [
-  { id: "shots", name: "Screenshots", now: ({ bench }) => plural(bench.shots.length, "{count} on the bench", "{count} on the bench"), Shelf: null, Details: ShotsDetails },
+  { id: "shots", name: "Screenshots", now: ({ bench }) => plural(bench.shots.length, "{count} open", "{count} open"), Shelf: null, Details: ShotsDetails },
   {
     id: "look",
     name: "Look",
@@ -33,7 +33,7 @@ export const sections: Section[] = [
       return worn ? (worn.builtIn ? t(worn.name) : worn.name) : t("Your own mix");
     },
     Shelf: LookShelf,
-    Details: LookDetails,
+    Details: null,
   },
   { id: "backdrop", name: "Backdrop", now: ({ look }) => t(backdropFacts(look.background).name), Shelf: BackdropShelf, Details: BackdropDetails },
   { id: "frame", name: "Frame", now: ({ look }) => t(frameName(look.frame.kind)), Shelf: FrameShelf, Details: FrameDetails },

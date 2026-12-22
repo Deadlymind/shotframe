@@ -3,11 +3,12 @@ import { AlignCenter, AlignLeft, AlignRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { fonts, fontStack } from "@/lib/shot/defaults";
 import type { FontId, Watermark, WatermarkPosition } from "@/lib/shot/types";
+import { textColors } from "@/lib/shot/wall";
 import { Check, Colour, Range, Segments, Words } from "./controls";
 import { useDesk } from "./desk";
 import { Item, Row } from "./prints";
 
-const textColors = ["#14153a", "#ffffff", "#f8fafc", "#1e293b", "#3b0764", "#7c2d12"];
+const swatches = ["#14153a", "#f4f4ff", "#ffffff", "#1e293b", "#3b0764", "#7c2d12"];
 
 /* Caption */
 
@@ -33,8 +34,9 @@ export function CaptionShelf() {
 }
 
 export function CaptionDetails() {
-  const { look, doc, dress } = useDesk();
+  const { look, doc, dress, layout, assets } = useDesk();
   const { caption } = look;
+  const { caption: color } = textColors(look, layout, assets.bgImage?.edgeColor);
   return (
     <>
       <Check label="Show a title" checked={caption.enabled} onChange={(enabled) => dress("caption", { enabled })} />
@@ -64,7 +66,7 @@ export function CaptionDetails() {
             />
           </div>
           <Range label="Size" value={caption.size} min={20} max={120} onChange={(size) => dress("caption", { size }, "caption size")} />
-          <Colour label="Colour" value={caption.color} swatches={textColors} onChange={(color) => dress("caption", { color }, "caption colour")} />
+          <Colour label="Colour" value={color} swatches={swatches} onChange={(next) => dress("caption", { color: next, autoColor: false }, "caption colour")} />
         </>
       ) : (
         <p className="quiet">A title and a line below it, above or below the frame. The picture makes room for them.</p>
@@ -104,8 +106,9 @@ export function WatermarkShelf() {
 }
 
 export function WatermarkDetails() {
-  const { look, doc, dress } = useDesk();
+  const { look, doc, dress, layout, assets } = useDesk();
   const { watermark } = look;
+  const { watermark: color } = textColors(look, layout, assets.bgImage?.edgeColor);
   return (
     <>
       <Check label="Show a small watermark" checked={watermark.enabled} onChange={(enabled) => dress("watermark", { enabled })} />
@@ -114,7 +117,7 @@ export function WatermarkDetails() {
           <Words label="Watermark text" value={doc.watermark.text} limit={80} onChange={(text) => dress("watermark", { text, autoText: false }, "watermark text")} />
           <Range label="Size" value={watermark.size} min={10} max={40} onChange={(size) => dress("watermark", { size }, "watermark size")} />
           <Range label="Opacity" value={watermark.opacity} min={10} max={100} unit="%" onChange={(opacity) => dress("watermark", { opacity }, "watermark opacity")} />
-          <Colour label="Colour" value={watermark.color} swatches={textColors} onChange={(color) => dress("watermark", { color }, "watermark colour")} />
+          <Colour label="Colour" value={color} swatches={swatches} onChange={(next) => dress("watermark", { color: next, autoColor: false }, "watermark colour")} />
         </>
       ) : (
         <p className="quiet">ShotFrame never adds one by itself. Turn it on to put your own name or address into a corner.</p>

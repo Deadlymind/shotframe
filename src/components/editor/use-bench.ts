@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast, type ToastOptions, useDraft, useHistory } from "@/kit";
-import { type Bench, FIRST, freshBench, shotOf, whereToLook } from "@/lib/bench";
+import { type Bench, FIRST, freshBench, shotOf, untouched, whereToLook } from "@/lib/bench";
 import { DRAFT, listOf, noteDraft, packBench, picturesOf, type StoredBench, type StoredPictures, unpackBench } from "@/lib/draft";
 import { takeHandover } from "@/lib/handover";
 import { useReturns } from "@/lib/hooks";
@@ -50,7 +50,7 @@ const wholeOf = async (stored: StoredBench): Promise<Project | null> => unpackBe
 /** What this visit starts with: the draft of last time, and what the home page or a link asks for. */
 async function whatWasHere(found: StoredBench | null): Promise<{ last: Project | null; next: Project | null; keep: boolean }> {
   const handed = await takeHandover();
-  const last = found && (await wholeOf(found));
+  const stored = found && (await wholeOf(found));
   const address = new URL(location.href);
   const sample = address.searchParams.get("sample");
   if (sample !== null) {
@@ -58,7 +58,10 @@ async function whatWasHere(found: StoredBench | null): Promise<{ last: Project |
     address.searchParams.delete("sample");
     history.replaceState(history.state, "", address);
   }
-  return { last, next: handed ?? (isSampleId(sample) ? { ...freshBench(sample), current: FIRST } : null), keep: Boolean(last ?? handed) };
+  const next = handed ?? (isSampleId(sample) ? { ...freshBench(sample), current: FIRST } : null);
+  // Nobody misses a sample on which nothing has been done.
+  const last = next && stored && untouched(stored) ? null : stored;
+  return { last, next, keep: Boolean(last ?? handed) };
 }
 
 function makeGate(): { promise: Promise<void>; open: () => void } {

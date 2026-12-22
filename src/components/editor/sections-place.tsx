@@ -2,6 +2,7 @@
 import { ArrowLeftRight, RotateCcw } from "lucide-react";
 import { type CSSProperties, type ReactNode, useDeferredValue, useMemo } from "react";
 import { Scene } from "@/components/picture/scene";
+import { t } from "@/i18n";
 import { CANVAS_MAX, CANVAS_MIN, canvasPresets, defaultStyle } from "@/lib/shot/defaults";
 import { computeLayout } from "@/lib/shot/geometry";
 import type { CanvasSettings, LayoutSettings } from "@/lib/shot/types";
@@ -9,6 +10,7 @@ import { NumberField, Range } from "./controls";
 import { useDesk } from "./desk";
 import { Item, printOf, Row } from "./prints";
 import { Inset } from "./sections-look";
+import { shareText } from "./stage-note";
 
 /* Margin and corners */
 
@@ -141,11 +143,12 @@ const outline = (width: number, height: number): CSSProperties => {
   return { width: Math.round(width * ratio), height: Math.round(height * ratio) };
 };
 
-const sized = (name: ReactNode, width: number, height: number) => (
+const sized = (name: ReactNode, width: number, height: number, share?: string) => (
   <>
     {name}{" "}
     <span className="num quiet" dir="ltr" data-user-content="">
       {width} × {height}
+      {share ? `, ${share}` : ""}
     </span>
   </>
 );
@@ -159,7 +162,7 @@ export function CanvasShelf() {
   return (
     <>
       <Row name="Your own size">
-        <Item row="canvas" name={sized(<span>Fit to image</span>, fitted.W, fitted.H)} className="outline-box" checked={canvas.mode === "fit"} onPick={() => put({ mode: "fit" })}>
+        <Item row="canvas" name={sized(<span>Fit to image</span>, fitted.W, fitted.H, image && fitted.s < 1 ? shareText(fitted.s) : undefined)} className="outline-box" checked={canvas.mode === "fit"} onPick={() => put({ mode: "fit" })}>
           <i className="outline-fit" style={outline(fitted.W, fitted.H)} />
         </Item>
         {canvas.mode === "custom" ? (
@@ -191,9 +194,10 @@ export function CanvasShelf() {
 }
 
 export function CanvasDetails() {
-  const { look, layout, dress } = useDesk();
+  const { look, layout, assets, dress } = useDesk();
   const { canvas } = look;
   const fit = canvas.mode === "fit";
+  const smaller = fit && assets.image !== null && layout.s < 1;
   const { W: width, H: height } = layout;
   const resize = (change: { width?: number; height?: number }, label?: string) => dress("canvas", { mode: "custom", presetId: "", width: Math.min(CANVAS_MAX, width), height: Math.min(CANVAS_MAX, height), ...change }, label);
   return (
@@ -212,7 +216,11 @@ export function CanvasDetails() {
         <ArrowLeftRight size={16} aria-hidden="true" />
         <span>Swap width and height</span>
       </button>
-      <p className="quiet">{fit ? "The canvas wraps the screenshot at its original resolution. The margin decides how much of the backdrop shows." : "Every screenshot on the bench gets this size. Under Export you can also save several sizes at once."}</p>
+      {smaller ? (
+        <p data-user-content="">{t("The screenshot is drawn at {percent} of its size, because browsers cannot write a larger picture. A narrower margin helps.", { percent: shareText(layout.s) })}</p>
+      ) : (
+        <p className="quiet">{fit ? "The canvas wraps the screenshot at its original resolution. The margin decides how much of the backdrop shows." : "Every screenshot gets this size. Under Export you can also save several sizes at once."}</p>
+      )}
     </>
   );
 }

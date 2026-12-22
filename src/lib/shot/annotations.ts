@@ -1,17 +1,13 @@
-import { blurredRegion, pixelatedRegion, type RegionCache } from "./blur";
 import { readableOn, rgba } from "./color";
 import { createAnnotation, fontStack, toolLabels } from "./defaults";
-import { annotationUnit, clamp, getMeasureCtx } from "./geometry";
-import { roundRectPath } from "./frames";
+import { annotationUnit, clamp, getMeasureCtx, type Layout } from "./geometry";
+import { type FrameInsets, roundRectPath } from "./frames";
+import { isRedaction } from "./hide";
 import { graphemes, textDirection } from "./text";
 import { t } from "../../i18n";
-import type { Annotation, AnnotationType, BoxAnn, MagnifierAnn, Point, Rect, RedactAnn, ShotImage, SpotlightAnn, TextAnn } from "./types";
+import type { Annotation, AnnotationType, BoxAnn, MagnifierAnn, Point, Rect, SpotlightAnn, TextAnn } from "./types";
 
 /** Everything here works in screenshot pixels: (0, 0) is the screenshot's top-left corner. */
-
-export function isRedaction(a: Annotation): a is RedactAnn {
-  return a.type === "blur" || a.type === "pixelate" || a.type === "cover";
-}
 
 export function isBox(a: Annotation): a is BoxAnn {
   return a.type === "rect" || a.type === "ellipse" || a.type === "highlight" || a.type === "spotlight" || isRedaction(a);
@@ -54,57 +50,58 @@ export function annBounds(a: Annotation, iw: number, ih: number): Rect {
   }
 }
 
-export type DrawContext = { image: ShotImage | null; iw: number; ih: number; cache?: RegionCache; lightImage: boolean };
+const ARROW_HEAD = 3.4;
+const ARROW_HEAD_HALF = 0.58;
+const LENS_LINE = 3;
 
-function clipRegion(r: Rect, iw: number, ih: number): Rect | null {
-  const x0 = Math.max(0, Math.floor(r.x));
-  const y0 = Math.max(0, Math.floor(r.y));
-  const x1 = Math.min(iw, Math.ceil(r.x + r.w));
-  const y1 = Math.min(ih, Math.ceil(r.y + r.h));
-  return x1 - x0 >= 1 && y1 - y0 >= 1 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
-}
+/** Where the ring lies that shows what a lens enlarges. */
+const ringOf = (a: MagnifierAnn, iw: number, ih: number) => ({ x: a.sx * iw, y: a.sy * ih, r: (a.size * annotationUnit(iw, ih)) / 2 / a.zoom });
 
-/** Blurred, pixelated and covered areas. They replace screenshot pixels, so they are painted first. */
-export function drawRedaction(ctx: CanvasRenderingContext2D, a: Annotation, dc: DrawContext): void {
-  if (!isRedaction(a)) return;
-  const { image, iw, ih } = dc;
-  const region = clipRegion(annBounds(a, iw, ih), iw, ih);
-  if (!region) return;
-  if (a.type === "cover") {
-    ctx.fillStyle = a.color;
-    ctx.fillRect(region.x, region.y, region.w, region.h);
-    return;
-  }
-  if (!image) {
-    ctx.fillStyle = "rgba(120, 120, 130, 0.6)";
-    ctx.fillRect(region.x, region.y, region.w, region.h);
-    return;
-  }
+/** Everything a mark paints, with its outline: marks may hang over the edge of the screenshot, and there has to be room for them. */
+export function paintedBounds(a: Annotation, iw: number, ih: number): Rect {
   const unit = annotationUnit(iw, ih);
-  const src = { sx: region.x, sy: region.y, sw: region.w, sh: region.h };
-  const key = `${a.type}:${image.version}:${region.x},${region.y},${region.w},${region.h}:${a.strength}`;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(region.x, region.y, region.w, region.h);
-  ctx.clip();
-  // Replace the pixels: drawn over a picture with transparency, the original stayed readable underneath.
-  ctx.globalCompositeOperation = "copy";
-  if (a.type === "pixelate") {
-    const block = Math.max(4, a.strength * unit);
-    const make = () => pixelatedRegion(image.source, src, block);
-    const tiny = dc.cache ? dc.cache.get(key, make) : make();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(tiny, region.x, region.y, region.w, region.h);
-  } else {
-    const radius = Math.max(2, a.strength * unit * 1.1);
-    const make = () => blurredRegion(image.source, src, radius);
-    const tiny = dc.cache ? dc.cache.get(key, make) : make();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(tiny, region.x, region.y, region.w, region.h);
+  const { x, y, w, h } = annBounds(a, iw, ih);
+  const grown = (by: number): Rect => ({ x: x - by, y: y - by, w: w + 2 * by, h: h + 2 * by });
+  switch (a.type) {
+    case "arrow":
+      return grown(a.width * unit * (ARROW_HEAD * ARROW_HEAD_HALF + 0.2));
+    case "rect":
+    case "ellipse":
+      return grown((a.width * unit) / 2);
+    case "magnifier": {
+      const lens = grown(LENS_LINE * unit * 1.7);
+      const ring = ringOf(a, iw, ih);
+      const reach = ring.r + LENS_LINE * unit;
+      const left = Math.min(lens.x, ring.x - reach);
+      const top = Math.min(lens.y, ring.y - reach);
+      return { x: left, y: top, w: Math.max(lens.x + lens.w, ring.x + reach) - left, h: Math.max(lens.y + lens.h, ring.y + reach) - top };
+    }
+    default:
+      return { x, y, w, h };
   }
-  ctx.restore();
 }
+
+/**
+ * How far marks hang over the card on each side, in card units. A tilted card only grows as far as that does not
+ * bring its nearest corner behind the camera.
+ */
+export function overhang(annotations: readonly Annotation[], { cardW, cardH, image, imageW, imageH, s, magnify }: Layout): FrameInsets {
+  const most = Math.min(2, 0.92 / (1 - 1 / magnify) - 1) / 2;
+  const over = { l: 0, t: 0, r: 0, b: 0 };
+  for (const mark of annotations) {
+    // These belong to the screenshot and end where it ends.
+    if (isRedaction(mark) || mark.type === "spotlight" || mark.type === "highlight") continue;
+    const { x, y, w, h } = paintedBounds(mark, imageW, imageH);
+    over.l = Math.max(over.l, -image.x - x * s);
+    over.t = Math.max(over.t, -image.y - y * s);
+    over.r = Math.max(over.r, image.x + (x + w) * s - cardW);
+    over.b = Math.max(over.b, image.y + (y + h) * s - cardH);
+  }
+  return { l: Math.min(over.l, most * cardW), t: Math.min(over.t, most * cardH), r: Math.min(over.r, most * cardW), b: Math.min(over.b, most * cardH) };
+}
+
+/** What the marks are drawn from. `picture` is the screenshot without what is hidden in it, never the original. */
+export type DrawContext = { picture: HTMLCanvasElement | null; edgeColor: string; iw: number; ih: number; lightImage: boolean };
 
 function lightPath(ctx: CanvasRenderingContext2D, a: SpotlightAnn, iw: number, ih: number): void {
   const b = annBounds(a, iw, ih);
@@ -130,21 +127,16 @@ export function drawSpotlights(ctx: CanvasRenderingContext2D, annotations: reado
   ctx.restore();
 }
 
-/**
- * The lens shows the picture as it is after blurring, pixelating and covering: it must never enlarge
- * something that another mark hides.
- */
-function drawMagnifier(ctx: CanvasRenderingContext2D, a: MagnifierAnn, dc: DrawContext, redactions: readonly RedactAnn[]): void {
-  const { iw, ih, image } = dc;
+/** A lens over the screenshot. What other marks hide is not in its picture, so it cannot enlarge it. */
+function drawMagnifier(ctx: CanvasRenderingContext2D, a: MagnifierAnn, dc: DrawContext): void {
+  const { iw, ih, picture } = dc;
   const unit = annotationUnit(iw, ih);
   const cx = a.x * iw;
   const cy = a.y * ih;
-  const sx = a.sx * iw;
-  const sy = a.sy * ih;
+  const { x: sx, y: sy, r: sr } = ringOf(a, iw, ih);
   const r = (a.size * unit) / 2;
-  const sr = r / a.zoom;
   const apart = Math.hypot(cx - sx, cy - sy);
-  const line = 3 * unit;
+  const line = LENS_LINE * unit;
   if (apart > r) {
     // Two lines that touch both circles, from the small ring to the lens.
     const turn = Math.atan2(cy - sy, cx - sx);
@@ -173,12 +165,12 @@ function drawMagnifier(ctx: CanvasRenderingContext2D, a: MagnifierAnn, dc: DrawC
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.clip();
-  ctx.fillStyle = image?.edgeColor ?? "#ffffff";
+  ctx.fillStyle = dc.edgeColor;
   ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
   ctx.translate(cx, cy);
   ctx.scale(a.zoom, a.zoom);
   ctx.translate(-sx, -sy);
-  if (image) {
+  if (picture) {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
     // Only the part under the lens: a whole large screenshot drawn enlarged would be slow.
@@ -186,9 +178,8 @@ function drawMagnifier(ctx: CanvasRenderingContext2D, a: MagnifierAnn, dc: DrawC
     const y0 = Math.max(0, Math.floor(sy - sr) - 1);
     const x1 = Math.min(iw, Math.ceil(sx + sr) + 1);
     const y1 = Math.min(ih, Math.ceil(sy + sr) + 1);
-    if (x1 > x0 && y1 > y0) ctx.drawImage(image.source, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    if (x1 > x0 && y1 > y0) ctx.drawImage(picture, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
   }
-  for (const hidden of redactions) drawRedaction(ctx, hidden, dc);
   ctx.restore();
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
@@ -200,7 +191,8 @@ function drawMagnifier(ctx: CanvasRenderingContext2D, a: MagnifierAnn, dc: DrawC
   ctx.stroke();
 }
 
-export function drawAnnotation(ctx: CanvasRenderingContext2D, a: Annotation, dc: DrawContext, redactions: readonly RedactAnn[] = []): void {
+/** Draws one mark. What hides and what dims is not drawn here: it belongs to the picture below the marks. */
+export function drawAnnotation(ctx: CanvasRenderingContext2D, a: Annotation, dc: DrawContext): void {
   const { iw, ih } = dc;
   const unit = annotationUnit(iw, ih);
   ctx.save();
@@ -211,7 +203,7 @@ export function drawAnnotation(ctx: CanvasRenderingContext2D, a: Annotation, dc:
     case "spotlight":
       break;
     case "magnifier":
-      drawMagnifier(ctx, a, dc, redactions);
+      drawMagnifier(ctx, a, dc);
       break;
     case "arrow": {
       const x1 = a.x1 * iw;
@@ -223,8 +215,8 @@ export function drawAnnotation(ctx: CanvasRenderingContext2D, a: Annotation, dc:
       if (len < 0.5) break;
       const ux = (x2 - x1) / len;
       const uy = (y2 - y1) / len;
-      const head = Math.min(len * 0.6, w * 3.4);
-      const half = head * 0.58;
+      const head = Math.min(len * 0.6, w * ARROW_HEAD);
+      const half = head * ARROW_HEAD_HALF;
       const bx = x2 - ux * head;
       const by = y2 - uy * head;
       ctx.strokeStyle = a.color;

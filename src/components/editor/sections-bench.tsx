@@ -8,12 +8,12 @@ import { annotationLabel } from "@/lib/shot/annotations";
 import { annotationColors } from "@/lib/shot/defaults";
 import { MAX_SHOTS } from "@/lib/shot/project";
 import type { Annotation, Look, Shot } from "@/lib/shot/types";
+import { givenName, shotTitle } from "@/lib/titles";
 import { useLocale } from "@/use-locale";
 import { Colour, Words } from "./controls";
 import { useDesk } from "./desk";
 import { Item, printOf, Row } from "./prints";
 import { toolOf, useTools } from "./tools";
-import { givenName, shotTitle } from "./use-actions";
 import { useFilePicker } from "./use-file-picker";
 
 /* Screenshots */
@@ -31,7 +31,7 @@ export function ShotsShelf({ onAdd }: { onAdd: () => void }) {
   const { bench, shot: current, look, show, removeShot } = useDesk();
   const shown = useDeferredValue(look);
   return (
-    <Row name="Screenshots on the bench">
+    <Row name="Screenshots">
       {bench.shots.map((shot) => (
         <span key={shot.id} className="shot">
           <Item row="shots" name={shotTitle(shot)} own checked={shot.id === current.id} onPick={() => show(shot.id)}>
@@ -142,12 +142,14 @@ export function MarksDetails() {
   const { shot, draw } = useDesk();
   return (
     <>
-      <p>Take a tool and drag on the picture. A click on a mark selects it, then you can move it, pull its corners or change it here.</p>
       <NextColour />
       {shot.annotations.length ? (
-        <button type="button" className="text-button" onClick={() => draw(() => [])}>
-          Clear all
-        </button>
+        <>
+          <p className="quiet">Click a mark to move it, to pull its corners or to change its settings.</p>
+          <button type="button" className="text-button" onClick={() => draw(() => [])}>
+            Clear all
+          </button>
+        </>
       ) : null}
     </>
   );

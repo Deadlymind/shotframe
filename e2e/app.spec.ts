@@ -1,104 +1,9 @@
-// The main journeys through the editor: frame a sample, change it, undo, export, come back to the draft,
-// crop, cover what is private, and frame many screenshots at once.
-import { readFileSync } from "node:fs";
-import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
+// The main journeys through the editor and the home page: frame a sample, change it, undo, export, come back to the
+// draft, crop, cover what is private, and frame many screenshots at once.
+import { expect, type Page, test } from "@playwright/test";
+import { board, bytesOf, colorAt, drag, exported, handOver, intake, item, middleOf, namesIn, near, open, picture, placard, placeOf, pngSize, section, shot, stage } from "./editor";
 import { png } from "./samples";
 import { overflow, settle, shoot, sizes, watch } from "./site";
-
-const stage = (page: Page) => page.getByRole("application");
-const picture = (page: Page) => stage(page).locator("canvas");
-const board = (page: Page) => page.getByRole("toolbar", { name: "What to change" });
-const placard = (page: Page) => page.getByRole("region", { name: "Settings" });
-const section = (page: Page, name: string) => board(page).getByRole("button", { name });
-/** A thing on the shelf. Its radio button is hidden, so the label is what a mouse reaches. */
-const item = (page: Page, name: string) => page.locator(".item", { has: page.getByRole("radio", { name, exact: true }) });
-
-async function open(page: Page, address = "/editor/"): Promise<void> {
-  await page.goto(address);
-  await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
-  await settle(page, 200);
-}
-
-/** The colour of the picture at a point, in fractions of the canvas. */
-async function colorAt(canvas: Locator, x: number, y: number): Promise<number[]> {
-  return canvas.evaluate(
-    (element, [fx, fy]) => {
-      const { width, height } = element as HTMLCanvasElement;
-      const copy = document.createElement("canvas");
-      copy.width = 1;
-      copy.height = 1;
-      const ctx = copy.getContext("2d");
-      ctx?.drawImage(element as HTMLCanvasElement, -Math.floor(fx * width), -Math.floor(fy * height));
-      return [...(ctx?.getImageData(0, 0, 1, 1).data ?? [])];
-    },
-    [x, y] as const,
-  );
-}
-
-type Box = { x: number; y: number; width: number; height: number };
-/** Where the pixels of a colour lie, in fractions of the canvas. Null when there are none. */
-async function placeOf(canvas: Locator, color: [number, number, number]): Promise<Box | null> {
-  return canvas.evaluate((element, wanted) => {
-    const { width, height } = element as HTMLCanvasElement;
-    const ctx = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
-    ctx?.drawImage(element as HTMLCanvasElement, 0, 0);
-    const { data } = ctx?.getImageData(0, 0, width, height) ?? new ImageData(1, 1);
-    let [left, top, right, bottom] = [width, height, -1, -1];
-    for (let i = 0; i < data.length; i += 4) {
-      if (wanted.some((value, at) => Math.abs(data[i + at] - value) > 24)) continue;
-      const x = (i / 4) % width;
-      const y = Math.floor(i / 4 / width);
-      [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x + 1), Math.max(bottom, y + 1)];
-    }
-    return right < 0 ? null : { x: left / width, y: top / height, width: (right - left) / width, height: (bottom - top) / height };
-  }, color);
-}
-
-const near = (found: number[], hex: string, by = 6) => [1, 3, 5].every((at, i) => Math.abs(found[i] - Number.parseInt(hex.slice(at, at + 2), 16)) <= by);
-
-async function bytesOf(download: Download): Promise<Buffer> {
-  return readFileSync(await download.path());
-}
-const pngSize = (bytes: Buffer) => {
-  expect(bytes.subarray(1, 4).toString("latin1")).toBe("PNG");
-  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
-};
-/** Names of the files in a ZIP, read from its central directory. */
-function namesIn(zip: Buffer): string[] {
-  const names: string[] = [];
-  for (let at = zip.indexOf("PK\x01\x02", 0, "latin1"); at >= 0; at = zip.indexOf("PK\x01\x02", at + 4, "latin1")) {
-    names.push(zip.subarray(at + 46, at + 46 + zip.readUInt16LE(at + 28)).toString("utf8"));
-  }
-  return names;
-}
-
-async function exported(page: Page, press: () => Promise<void> = () => page.keyboard.press("ControlOrMeta+s")): Promise<Download> {
-  const [download] = await Promise.all([page.waitForEvent("download"), press()]);
-  return download;
-}
-
-/** Drags from one point of the picture to another, in fractions of its canvas. */
-async function drag(page: Page, from: [number, number], to: [number, number], target = stage(page)): Promise<void> {
-  const box = await target.boundingBox();
-  if (!box) throw new Error("There is no picture to draw on.");
-  await page.mouse.move(box.x + from[0] * box.width, box.y + from[1] * box.height);
-  await page.mouse.down();
-  await page.mouse.move(box.x + ((from[0] + to[0]) / 2) * box.width, box.y + ((from[1] + to[1]) / 2) * box.height, { steps: 4 });
-  await page.mouse.move(box.x + to[0] * box.width, box.y + to[1] * box.height, { steps: 4 });
-  await page.mouse.up();
-}
-
-const shot = (name: string, color: string, width = 900, height = 600) =>
-  png(
-    width,
-    height,
-    (x, y) => {
-      const value = Number.parseInt(color.slice(1), 16);
-      const inside = x > width * 0.2 && x < width * 0.8 && y > height * 0.2 && y < height * 0.8;
-      return inside ? [255 - (x % 40), 255 - (y % 60), 240, 255] : [value >> 16, (value >> 8) & 255, value & 255, 255];
-    },
-    name,
-  );
 
 test("frames the sample, undoes, redoes and exports what is on the wall", async ({ page }) => {
   const problems = watch(page);
@@ -159,7 +64,7 @@ test("writes JPEG and WebP files as well", async ({ page }) => {
 
 test("finds the draft again after a reload", async ({ page }) => {
   await open(page);
-  await page.locator('input[type="file"][multiple]').setInputFiles([shot("Invoice list.png", "#d9e4ff")]);
+  await intake(page).setInputFiles([shot("Invoice list.png", "#d9e4ff")]);
   await expect(page.getByText("Added 900 × 600 screenshot")).toBeVisible();
   await section(page, "Frame").click();
   await item(page, "Walnut").click();
@@ -216,7 +121,7 @@ test("keeps the work of two tabs apart, hands both back and clears both", async 
 
   await open(page);
   let since = Date.now();
-  await handOver(page.locator('input[type="file"][multiple]'), "Morning.svg", "#e8344a");
+  await handOver(intake(page), "Morning.svg", "#e8344a");
   await middleIs(page, "#e8344a");
   await saved(page, since);
 
@@ -332,7 +237,7 @@ test("looks closer to hide one small word exactly", async ({ page }) => {
   await open(page);
   const red: [number, number, number] = [180, 20, 20];
   const isWord = (x: number, y: number) => x >= 880 && x < 940 && y >= 300 && y < 316;
-  await page.locator('input[type="file"][multiple]').setInputFiles([png(1200, 800, (x, y) => (isWord(x, y) ? [180, 20, 20, 255] : [255, 255, 255, 255]), "Invoice.png")]);
+  await intake(page).setInputFiles([png(1200, 800, (x, y) => (isWord(x, y) ? [180, 20, 20, 255] : [255, 255, 255, 255]), "Invoice.png")]);
   await expect(page.locator(".switcher-name")).toContainText("Invoice");
   await expect.poll(() => placeOf(picture(page), red)).not.toBeNull();
   const word = await placeOf(picture(page), red);
@@ -392,7 +297,7 @@ test("looks closer to hide one small word exactly", async ({ page }) => {
 
 test("tilts a picture without seams", async ({ page }) => {
   await open(page);
-  await page.locator('input[type="file"][multiple]').setInputFiles([png(900, 600, () => [255, 255, 255, 255], "Blank page.png")]);
+  await intake(page).setInputFiles([png(900, 600, () => [255, 255, 255, 255], "Blank page.png")]);
   await expect(page.locator(".switcher-name")).toContainText("Blank page");
   await item(page, "Sunset tilt").click();
   await expect(section(page, "Position")).toContainText("Custom");
@@ -412,7 +317,7 @@ test("tilts a picture without seams", async ({ page }) => {
 test("crops, and trims a plain border by itself", async ({ page }) => {
   await open(page);
   const bordered = png(800, 600, (x, y) => (x >= 100 && x < 700 && y >= 60 && y < 540 ? [(x * 7) % 256, (y * 5) % 256, 120, 255] : [240, 240, 240, 255]), "With a border.png");
-  await page.locator('input[type="file"][multiple]').setInputFiles([bordered]);
+  await intake(page).setInputFiles([bordered]);
   await page.getByRole("button", { name: "Trim it" }).click();
   await expect(page.getByText("Trimmed the plain border")).toBeVisible();
 
@@ -438,7 +343,7 @@ test("frames many screenshots at once and writes one ZIP", async ({ page }) => {
   test.setTimeout(120_000);
   const problems = watch(page);
   await open(page);
-  await page.locator('input[type="file"][multiple]').setInputFiles([shot("Orders.png", "#ffd9c2"), shot("Orders.png", "#c2ffd9"), shot("Größen & Preise.png", "#d9c2ff", 500, 900)]);
+  await intake(page).setInputFiles([shot("Orders.png", "#ffd9c2"), shot("Orders.png", "#c2ffd9"), shot("Größen & Preise.png", "#d9c2ff", 500, 900)]);
   await expect(page.getByText("Added 3 screenshots")).toBeVisible();
   await expect(page.locator(".switcher-name")).toContainText("1 of 3");
   await page.keyboard.press("]");
@@ -454,7 +359,7 @@ test("frames many screenshots at once and writes one ZIP", async ({ page }) => {
   await shoot(page, "shotframe-export");
   const download = await exported(page, () => page.getByRole("dialog", { name: "Export options" }).getByRole("button", { name: "Export 6 pictures" }).click());
   expect(download.suggestedFilename()).toBe("framed-screenshots.zip");
-  expect(namesIn(await bytesOf(download)).sort()).toEqual(
+  expect((await namesIn(await bytesOf(download))).sort()).toEqual(
     [
       "Größen & Preise-1920x1080.png",
       "Größen & Preise-story-1080x1920.png",
@@ -469,7 +374,7 @@ test("frames many screenshots at once and writes one ZIP", async ({ page }) => {
 
 test("saves a project and opens it again", async ({ page }, info) => {
   await open(page);
-  await page.locator('input[type="file"][multiple]').setInputFiles([shot("Roadmap.png", "#ffe9a8")]);
+  await intake(page).setInputFiles([shot("Roadmap.png", "#ffe9a8")]);
   await item(page, "Poster").click();
   const saved = await exported(page, () => page.keyboard.press("ControlOrMeta+Shift+s"));
   expect(saved.suggestedFilename()).toBe("Roadmap.shotframe");
@@ -490,23 +395,10 @@ test("saves a project and opens it again", async ({ page }, info) => {
   await page.getByRole("button", { name: "Project" }).click();
   await page.getByRole("button", { name: "Start again" }).click();
   await expect(page.locator(".switcher-name")).toContainText("Dashboard");
-  await page.locator('input[type="file"][multiple]').setInputFiles([file]);
+  await intake(page).setInputFiles([file]);
   await expect(page.locator(".switcher-name")).toContainText("Roadmap");
   await expect(section(page, "Look")).toContainText("Poster");
 });
-
-/** Hands over an SVG of one colour without saying what kind of file it is, as some systems do. */
-async function handOver(field: Locator, name: string, color: string): Promise<void> {
-  await field.evaluate(
-    (element, [title, fill]) => {
-      const files = new DataTransfer();
-      files.items.add(new File([`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600"><rect width="900" height="600" fill="${fill}"/></svg>`], title));
-      (element as HTMLInputElement).files = files.files;
-      element.dispatchEvent(new Event("change", { bubbles: true }));
-    },
-    [name, color] as const,
-  );
-}
 
 test("replaces a screenshot and a backdrop picture, and takes every step back", async ({ page }) => {
   const problems = watch(page);
@@ -550,9 +442,17 @@ test("keeps looks of your own", async ({ page }) => {
   await item(page, "Hard").click();
   await section(page, "Look").click();
   await expect(section(page, "Look")).toContainText("Your own mix");
-  await placard(page).getByRole("textbox", { name: "Name of your own look" }).fill("Release notes");
-  await placard(page).getByRole("button", { name: "Save this look" }).click();
-  await expect(item(page, "Release notes")).toBeVisible();
+  // The looks have no settings, so nothing lies beside the picture until somebody wants to keep one.
+  await expect(placard(page)).toBeHidden();
+  const keep = async (name: string) => {
+    await page.getByRole("button", { name: "Save this look" }).click();
+    await expect(placard(page).getByRole("textbox", { name: "Name of your own look" })).toBeFocused();
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+    await expect(placard(page)).toBeHidden();
+    await expect(item(page, name)).toBeVisible();
+  };
+  await keep("Release notes");
   await item(page, "Orchid").click();
   await page.reload();
   await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
@@ -561,11 +461,10 @@ test("keeps looks of your own", async ({ page }) => {
   await expect(section(page, "Shadow and border")).toContainText("Hard");
 
   // One that was deleted by mistake comes back, and one that was saved in the meantime stays.
-  await placard(page).getByRole("button", { name: "Delete Release notes" }).click();
+  await page.getByRole("button", { name: "Delete Release notes" }).click();
   await expect(item(page, "Release notes")).toBeHidden();
-  await placard(page).getByRole("textbox", { name: "Name of your own look" }).fill("Handbook");
-  await placard(page).getByRole("button", { name: "Save this look" }).click();
-  await expect(item(page, "Handbook")).toBeVisible();
+  await keep("Handbook");
+  await shoot(page, "shotframe-own-looks");
   await page.locator(".k-toast", { hasText: "Deleted" }).getByRole("button", { name: "Undo" }).click();
   await expect(item(page, "Release notes")).toBeVisible();
   await expect(item(page, "Handbook")).toBeVisible();
@@ -573,7 +472,7 @@ test("keeps looks of your own", async ({ page }) => {
 
 test("offers to take a step back only as long as it is the last one", async ({ page }) => {
   await open(page);
-  await page.locator('input[type="file"][multiple]').setInputFiles([shot("Orders.png", "#ffd9c2"), shot("Invoices.png", "#c2ffd9")]);
+  await intake(page).setInputFiles([shot("Orders.png", "#ffd9c2"), shot("Invoices.png", "#c2ffd9")]);
   await expect(page.getByText("Added 2 screenshots")).toBeVisible();
   await section(page, "Screenshots").click();
   const removed = page.locator(".k-toast", { hasText: "Removed" });
@@ -616,11 +515,19 @@ test("works from the first press of the Tab key to the file without a mouse", as
   await expect(page.getByRole("button", { name: /^Arrow/ })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: /^Arrow/ })).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("Tab");
+  // With a tool in hand the next key belongs to the picture.
   await expect(stage(page)).toBeFocused();
+  await expect(placard(page)).toContainText("Enter puts one in the middle.");
   await page.keyboard.press("Enter");
   await expect(section(page, "Annotations")).toContainText("1 mark");
   await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Delete");
+  await expect(section(page, "Annotations")).toContainText("None");
+  // The same with the key of the tool, wherever the focus is.
+  await section(page, "Look").focus();
+  await page.keyboard.press("x");
+  await page.keyboard.press("Enter");
+  await expect(placard(page).getByRole("heading", { name: "Cover", exact: true })).toBeVisible();
   await page.keyboard.press("Delete");
   await expect(section(page, "Annotations")).toContainText("None");
   await page.keyboard.press("ArrowRight");
@@ -654,7 +561,7 @@ test("shows every shortcut at once, also with a mark in hand", async ({ page }) 
 
 test("says what is wrong with a file it cannot open", async ({ page }) => {
   await open(page);
-  await page.locator('input[type="file"][multiple]').setInputFiles([{ name: "Broken.png", mimeType: "image/png", buffer: Buffer.from("not a picture") }]);
+  await intake(page).setInputFiles([{ name: "Broken.png", mimeType: "image/png", buffer: Buffer.from("not a picture") }]);
   await expect(page.getByText("That file could not be read as an image.")).toBeVisible();
   await expect(page.locator(".switcher-name")).toContainText("Dashboard");
   await shoot(page, "shotframe-error");
@@ -664,19 +571,46 @@ test("has every section on a phone, within reach of the thumb", async ({ page })
   await page.setViewportSize(sizes.phone);
   const problems = watch(page);
   await open(page);
+  // Nothing is open at first, and what is opened later never takes more than two fifths of the screen.
+  const [shelf, dock] = [page.locator(".shelf-row"), page.locator(".dock")];
+  const sheet = () => middleOf(page.locator(".sheet"));
+  const small = async () => {
+    await expect(dock).toBeVisible();
+    await settle(page, 200);
+    const [{ height }, { width }] = [await middleOf(dock), await sheet()];
+    expect(height).toBeLessThanOrEqual(sizes.phone.height * 0.4 + 1);
+    expect(width).toBeGreaterThan(sizes.phone.width * 0.94);
+  };
+  await expect(shelf).toBeHidden();
+  expect((await sheet()).width).toBeGreaterThan(sizes.phone.width * 0.94);
+  await shoot(page, "shotframe-phone-start");
+  await section(page, "Look").click();
+  await small();
   await item(page, "Poster").click();
   await expect.poll(async () => near(await colorAt(picture(page), 0.02, 0.5), "#ffc93c")).toBe(true);
   await shoot(page, "shotframe-phone-look");
   await section(page, "Annotations").click();
   await page.getByRole("button", { name: /^Text label/ }).click();
+  await small();
   await shoot(page, "shotframe-phone-tool");
   await stage(page).click({ position: { x: 120, y: 90 } });
   await page.keyboard.type("Hello from a phone");
   await expect(placard(page).getByRole("textbox", { name: "Label text" })).toHaveValue("Hello from a phone");
+  await small();
   await shoot(page, "shotframe-phone-text");
+  // The settings take the place of the shelf, and give it back.
   await section(page, "Backdrop").click();
-  await settle(page, 300);
+  await small();
   await shoot(page, "shotframe-phone-backdrop");
+  await shelf.getByRole("button", { name: "Settings" }).click();
+  await expect(placard(page).getByRole("heading", { name: "Backdrop" })).toBeVisible();
+  await expect(shelf).toBeHidden();
+  await small();
+  await shoot(page, "shotframe-phone-settings");
+  await placard(page).getByRole("button", { name: "Close" }).click();
+  await expect(shelf).toBeVisible();
+  await section(page, "Backdrop").click();
+  await expect(shelf).toBeHidden();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await page.waitForTimeout(1200);
   await page.reload();
@@ -702,10 +636,16 @@ test("keeps the picture large on a phone held sideways", async ({ page }) => {
   const problems = watch(page);
   await page.setViewportSize({ width: 844, height: 390 });
   await open(page);
-  const box = await picture(page).boundingBox();
-  expect(box?.height).toBeGreaterThan(200);
-  await expect(placard(page)).toBeInViewport({ ratio: 0.95 });
+  expect((await middleOf(picture(page))).height).toBeGreaterThan(215);
   await shoot(page, "shotframe-sideways");
+  await section(page, "Frame").click();
+  await settle(page, 200);
+  expect((await middleOf(picture(page))).height).toBeGreaterThan(215);
+  await shoot(page, "shotframe-sideways-frames");
+  await page.locator(".shelf-row").getByRole("button", { name: "Settings" }).click();
+  await expect(placard(page)).toBeInViewport({ ratio: 0.95 });
+  await settle(page, 200);
+  await shoot(page, "shotframe-sideways-settings");
   await section(page, "Annotations").click();
   await settle(page, 300);
   for (const tool of await page.getByRole("toolbar", { name: "Tools" }).getByRole("button").all()) await expect(tool).toBeInViewport({ ratio: 0.95 });
@@ -835,17 +775,17 @@ test("hangs up a screenshot dropped on the wall and downloads it in the marked s
   );
   const wall = page.locator(".shop");
   await wall.dispatchEvent("dragenter", { dataTransfer });
-  await expect(page.getByText("Drop the screenshot to frame it")).toBeVisible();
+  await expect(page.getByText("Drop screenshots to frame them")).toBeVisible();
   await wall.dispatchEvent("drop", { dataTransfer });
-  await expect(page.getByText("Drop the screenshot to frame it")).toBeHidden();
+  await expect(page.getByText("Drop screenshots to frame them")).toBeHidden();
   await expect.poll(async () => (await placeOf(page.locator(".hang canvas"), [232, 52, 74]))?.width ?? 0).toBeGreaterThan(0.4);
   await settle(page, 300);
   await shoot(page, "shotframe-home-own");
 
   await page.locator('.proof[data-size="banner"]').click();
   const download = await exported(page, () => page.getByRole("button", { name: "Download 4 marked sizes" }).click());
-  expect(download.suggestedFilename()).toBe("Release in 4 sizes.zip");
-  expect(namesIn(await bytesOf(download)).sort()).toEqual(["Release-1080x1080.png", "Release-1080x1920.png", "Release-1200x630.png", "Release-1500x500.png"]);
+  expect(download.suggestedFilename()).toBe("Release-4-sizes.zip");
+  expect((await namesIn(await bytesOf(download))).sort()).toEqual(["Release-1080x1080.png", "Release-1080x1920.png", "Release-1200x630.png", "Release-1500x500.png"]);
 
   await page.getByRole("link", { name: "Open this in the editor" }).click();
   await expect(page.locator(".sheet[data-drawn]")).toBeVisible();

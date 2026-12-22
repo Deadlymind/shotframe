@@ -84,6 +84,8 @@ export type Caption = {
   subtitle: string;
   size: number;
   color: string;
+  /** Until somebody picks a colour, one that cannot be read on the backdrop gives way to one that can. */
+  autoColor: boolean;
   align: "left" | "center" | "right";
   font: FontId;
 };
@@ -98,6 +100,7 @@ export type Watermark = {
   size: number;
   opacity: number;
   color: string;
+  autoColor: boolean;
 };
 
 /**

@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useTheme } from "next-themes";
 import { toast } from "@/kit";
 import { withShot } from "@/lib/bench";
-import { useMounted, useSay } from "@/lib/hooks";
+import { PHONE, useMedia, useMounted, useSay } from "@/lib/hooks";
 import { useShotPicture, useWholePicture } from "@/lib/pictures";
 import { average } from "@/lib/shot/color";
 import { annotationColors } from "@/lib/shot/defaults";
@@ -39,7 +39,12 @@ export function useDeskState(): { desk: Desk; paint: WallPaint } {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [color, setColor] = useState(annotationColors[0]);
-  const [section, setSection] = useState<SectionId | null>("look");
+  const phone = useMedia(PHONE);
+  // A wide window starts with the looks. A phone starts with nothing but the wall and the picture.
+  const [chosen, setChosen] = useState<SectionId | null>();
+  const section = chosen === undefined ? (phone ? null : "look") : chosen;
+  const [asked, setAsked] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   const [cropping, setCropping] = useState<Rect | null>(null);
   const [away, setAway] = useState(false);
   const [looks, setLooks] = useState<StylePreset[] | null>(null);
@@ -54,11 +59,14 @@ export function useDeskState(): { desk: Desk; paint: WallPaint } {
   const select = useCallback((id: string | null) => {
     setSelectedId(id);
     setFresh(null);
+    if (id) setKeeping(false);
   }, []);
   const pickTool = (next: Tool) => {
     setTool(next);
     setCropping(null);
-    if (next !== "select") select(null);
+    if (next === "select") return;
+    select(null);
+    setKeeping(false);
   };
   const dress = useCallback<Desk["dress"]>((part, change, label) => edit((now) => ({ ...now, look: { ...now.look, [part]: { ...now.look[part], ...change } } }), label), [edit]);
 
@@ -88,23 +96,37 @@ export function useDeskState(): { desk: Desk; paint: WallPaint } {
     select,
     fresh,
     write: (id) => {
-      setSelectedId(id);
+      select(id);
       setFresh(id);
     },
     color,
     setColor,
     section,
     openSection: (id) => {
-      const busy = selected !== null || tool !== "select" || cropping !== null;
-      setSection(section === id && !busy ? null : id);
+      const busy = selected !== null || tool !== "select" || cropping !== null || keeping || (phone && asked);
+      setChosen(section === id && !busy ? null : id);
+      setAsked(false);
+      setKeeping(false);
       pickTool("select");
       select(null);
+    },
+    resting: chosen === undefined,
+    adjusting: !phone || asked,
+    setAdjusting: setAsked,
+    keeping,
+    setKeeping: (on) => {
+      if (on) {
+        pickTool("select");
+        select(null);
+      }
+      setKeeping(on);
     },
     cropping,
     setCropping: (area) => {
       if (area && !cropping) {
         setTool("select");
         select(null);
+        setKeeping(false);
       }
       setCropping(area);
     },

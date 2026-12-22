@@ -32,9 +32,9 @@
 .shop .sign {
   position: relative;
   z-index: 3;
-  font-size: min(8.9vw, 20svh);
+  font-size: min(8.5vw, 20svh);
   line-height: 0.98;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.02em;
   text-wrap: balance;
   overflow-wrap: normal;
   hyphens: manual;
@@ -537,7 +537,46 @@
   grid-row: 3 / span 2;
 }
 
-@media (max-width: 1080px) and (min-width: 761px) {
+/* A low window of this width shows the words beside the picture, so that the eight frames are in sight with them. */
+@media (max-width: 1080px) and (min-width: 761px) and (max-height: 900px) and (min-height: 501px) {
+  .shop-front {
+    display: grid;
+    grid-template: "sign sign" auto "words hang" 1fr "shelf shelf" auto "card card" auto / minmax(236px, 0.44fr) minmax(0, 1fr);
+    column-gap: 28px;
+  }
+  .shop .sign {
+    grid-area: sign;
+  }
+  .shop-room {
+    display: contents;
+  }
+  .hang {
+    grid-area: hang;
+    min-height: clamp(300px, 100svh - 336px, 560px);
+  }
+  .shop-words {
+    grid-area: words;
+    align-self: end;
+  }
+  .shelf {
+    grid-area: shelf;
+  }
+  .shop .placard {
+    grid-area: card;
+    justify-self: stretch;
+    max-width: none;
+    margin-block: 4px 30px;
+  }
+  .shop .placard dl {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 24px;
+  }
+  .shop .placard dl > div {
+    align-content: start;
+  }
+}
+@media (max-width: 1080px) and (min-width: 761px) and (min-height: 901px) {
   .shop-room {
     grid-template-columns: minmax(0, 1fr) minmax(220px, 0.42fr);
     grid-template-rows: 1fr auto;
@@ -560,7 +599,7 @@
 
 @media (max-width: 760px) {
   .shop .sign {
-    font-size: 13.4vw;
+    font-size: 12.75vw;
     line-height: 0.95;
     padding-block-start: 6px;
   }
@@ -693,7 +732,7 @@
   .shop .sign {
     grid-area: sign;
     padding: 0;
-    font-size: min(8.9vw, 20svh);
+    font-size: min(8.5vw, 20svh);
   }
   .shop-front {
     display: grid;

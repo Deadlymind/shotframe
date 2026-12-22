@@ -1,15 +1,18 @@
 "use client";
 import { ArrowDownToLine, ArrowUpToLine, Check as Tick, Copy, Scan, SquareDashed, Trash2 } from "lucide-react";
+import { type ComponentType, type FormEvent, useState } from "react";
+import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { annotationLabel } from "@/lib/shot/annotations";
-import { annotationColors } from "@/lib/shot/defaults";
+import { annotationColors, newId, styleOf } from "@/lib/shot/defaults";
 import { cropPixels, WHOLE } from "@/lib/shot/crop";
 import { findTrim } from "@/lib/shot/image";
+import { loadUserPresets, MOST_LOOKS } from "@/lib/shot/presets";
 import type { Annotation, Rect } from "@/lib/shot/types";
 import { useLocale } from "@/use-locale";
 import { Check, Colour, NumberField, Range, Words } from "./controls";
 import { LEAST } from "./crop-table";
-import { useDesk } from "./desk";
+import { focusSoon, useDesk } from "./desk";
 import { NextColour } from "./sections-bench";
 import { toolOf } from "./tools";
 import { useChosenMark } from "./use-marks";
@@ -98,7 +101,7 @@ function MarkSettings({ mark, fresh }: { mark: Annotation; /** Its words wait to
   }
 }
 
-export function MarkSlip() {
+function MarkSlip() {
   const { selected, fresh } = useDesk();
   const { duplicate, order, remove } = useChosenMark();
   if (!selected) return null;
@@ -124,13 +127,14 @@ export function MarkSlip() {
 }
 
 /** What the tool in hand does, and the colour it draws with. */
-export function ToolSlip() {
+function ToolSlip() {
   const { tool, pickTool } = useDesk();
   if (tool === "select") return null;
   const colourful = ["arrow", "rect", "ellipse", "text", "step", "magnifier"].includes(tool);
   return (
     <>
       <p>{toolOf(tool).how}</p>
+      <p className="by-key">Enter puts one in the middle.</p>
       {colourful ? <NextColour /> : null}
       <button type="button" className="text-button" onClick={() => pickTool("select")}>
         Put the tool away
@@ -139,7 +143,7 @@ export function ToolSlip() {
   );
 }
 
-export function CropSlip() {
+function CropSlip() {
   const { whole, cropping, setCropping, applyCrop } = useDesk();
   if (!whole || !cropping) return null;
   const px = cropPixels(whole, cropping);
@@ -195,12 +199,48 @@ export function CropSlip() {
   );
 }
 
-/** The heading of the slip that is out, or null when there is none. */
-export function useSlip(): { title: string; own: boolean; close: () => void } | null {
+/** Gives the look a name and keeps it in this browser. */
+function KeepSlip() {
+  const { look, keepLooks, setKeeping } = useDesk();
+  const [name, setName] = useState("");
+  const leave = () => {
+    setKeeping(false);
+    focusSoon(".item-keep");
+  };
+  const keep = (event: FormEvent) => {
+    event.preventDefault();
+    const title = name.trim() || t("My look");
+    // Another tab may have saved one in the meantime.
+    if (!keepLooks([...loadUserPresets(), { id: newId(), name: title, style: styleOf(look) }].slice(-MOST_LOOKS))) return;
+    toast.success(t("Saved “{name}” on this device", { name: title }));
+    leave();
+  };
+  return (
+    <form className="keep" onSubmit={keep}>
+      <p>The backdrop, the frame, the shadow and the canvas become a look of your own. It then stands on the shelf, for any screenshot.</p>
+      <Words label="Name of your own look" value={name} limit={40} eager placeholder="My look" onChange={setName} />
+      <div className="slip-end">
+        <button type="button" className="btn" onClick={leave}>
+          Cancel
+        </button>
+        <button type="submit" className="btn btn-main">
+          <Tick size={18} aria-hidden="true" />
+          <span>Save</span>
+        </button>
+      </div>
+    </form>
+  );
+}
+
+type Slip = { title: string; own: boolean; id: string; Body: ComponentType; close: () => void };
+
+/** The slip about what the visitor has in hand, or null when that is nothing. */
+export function useSlip(): Slip | null {
   useLocale();
-  const { cropping, setCropping, selected, select, tool, pickTool } = useDesk();
-  if (cropping) return { title: "Crop", own: false, close: () => setCropping(null) };
-  if (selected) return { title: annotationLabel(selected), own: true, close: () => select(null) };
-  if (tool !== "select") return { title: toolOf(tool).name, own: false, close: () => pickTool("select") };
+  const { cropping, setCropping, selected, select, tool, pickTool, keeping, setKeeping } = useDesk();
+  if (cropping) return { title: "Crop", own: false, id: "crop", Body: CropSlip, close: () => setCropping(null) };
+  if (selected) return { title: annotationLabel(selected), own: true, id: selected.id, Body: MarkSlip, close: () => select(null) };
+  if (tool !== "select") return { title: toolOf(tool).name, own: false, id: tool, Body: ToolSlip, close: () => pickTool("select") };
+  if (keeping) return { title: "Save this look", own: false, id: "keep", Body: KeepSlip, close: () => setKeeping(false) };
   return null;
 }

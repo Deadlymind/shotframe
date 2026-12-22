@@ -3,7 +3,7 @@ import { Circle, Crop, Droplets, Eye, Grid3x3, Highlighter, type LucideIcon, Mou
 import type { ComponentType } from "react";
 import { WHOLE } from "@/lib/shot/crop";
 import type { AnnotationType, Tool } from "@/lib/shot/types";
-import { useDesk } from "./desk";
+import { focusStage, useDesk } from "./desk";
 import { Toolbar } from "./toolbar";
 
 function StepIcon({ size = 20 }: { size?: number | string }) {
@@ -52,8 +52,11 @@ export function useTools(): { inHand: ToolInfo["id"]; take: (id: ToolInfo["id"])
   return {
     inHand: cropping ? "crop" : tool,
     take: (id) => {
-      if (id !== "crop") pickTool(id);
-      else if (whole) setCropping(cropping ? null : (shot.crop ?? WHOLE));
+      if (id !== "crop") {
+        pickTool(id);
+        // The next key belongs to the picture: Enter puts a mark there.
+        focusStage();
+      } else if (whole) setCropping(cropping ? null : (shot.crop ?? WHOLE));
     },
   };
 }
@@ -79,7 +82,7 @@ export function Rail() {
       <button type="button" className="rail-tool rail-look" aria-keyshortcuts="." disabled={!image} onClick={() => setAway(true)}>
         <Eye size={20} aria-hidden="true" />
         <span className="rail-name">
-          Step back and look <kbd aria-hidden="true">.</kbd>
+          Preview <kbd aria-hidden="true">.</kbd>
         </span>
       </button>
     </Toolbar>

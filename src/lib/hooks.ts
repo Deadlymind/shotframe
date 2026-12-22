@@ -14,6 +14,9 @@ export function useMounted(): boolean {
   );
 }
 
+/** Where the workspace is laid out for a phone or a small tablet. editor.css has the same line. */
+export const PHONE = "(max-width: 899px), (max-width: 1080px) and (max-height: 500px)";
+
 export function useMedia(query: string): boolean {
   const listen = useCallback(
     (changed: () => void) => {

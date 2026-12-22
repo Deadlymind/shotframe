@@ -6,7 +6,7 @@ import { createRenderCache, renderScene } from "@/lib/shot/render";
 import type { Assets, Doc } from "@/lib/shot/types";
 
 /** Seen from close up, a picture is drawn with this many pixels and stretched from there on. */
-const MOST_PIXELS = 8_000_000;
+const MOST_PIXELS = 16_000_000;
 
 /** Canvas units across a picture that fills its box. Frames, mats and shadows keep the size they have in a real export. */
 const ACROSS = 1920;

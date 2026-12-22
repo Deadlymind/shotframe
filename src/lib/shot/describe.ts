@@ -35,7 +35,8 @@ export function canvasName(canvas: CanvasSettings): string {
   return canvasPresets.find((one) => one.id === canvas.presetId)?.label ?? "Custom";
 }
 
-const same = (a: unknown, b: unknown): boolean =>
+/** Tells whether two parts of a look are alike, whatever the order in which they were written down. */
+export const same = (a: unknown, b: unknown): boolean =>
   a === b ||
   (typeof a === "object" &&
     typeof b === "object" &&

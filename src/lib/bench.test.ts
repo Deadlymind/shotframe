@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { type Bench, freshBench, onlySample, roomOn, sampleShot, shotOf, whereToLook, withoutShot, withShot, withShots } from "./bench";
+import { type Bench, canvasFor, freshBench, onlySample, roomOn, sampleShot, shotOf, untouched, whereToLook, withoutShot, withShot, withShots } from "./bench";
 import { keyOf, listOf, packBench, picturesOf, unpackBench } from "./draft";
-import { createAnnotation } from "./shot/defaults";
+import { createAnnotation, defaultLook, defaultStyle } from "./shot/defaults";
+import { builtInPresets, wearing } from "./shot/presets";
 import { MAX_SHOTS } from "./shot/project";
 import type { Shot } from "./shot/types";
 
@@ -36,6 +37,55 @@ describe("the bench", () => {
 
   it("falls back to the first screenshot for an unknown id", () => {
     expect(shotOf(benchOf("a", "b"), "nowhere").id).toBe("a");
+  });
+});
+
+describe("work that could be lost", () => {
+  const inLook = (id: string, turn = 0): Bench => {
+    const preset = builtInPresets.find((one) => one.id === id) ?? builtInPresets[0];
+    const look = wearing(defaultLook(), preset, []);
+    return { ...freshBench("mobile"), look: { ...look, layout: { ...look.layout, rotate: look.layout.rotate + turn } } };
+  };
+
+  it("is not a sample in one of the built-in looks, however it hangs", () => {
+    expect(untouched(freshBench())).toBe(true);
+    for (const { id } of builtInPresets) expect(untouched(inLook(id, -2.4))).toBe(true);
+  });
+
+  it("is the same after a visit", async () => {
+    const back = await unpackBench(packBench(inLook("poster", 3), "first"), {});
+    expect(back && untouched(back)).toBe(true);
+  });
+
+  it("is everything that somebody has done", () => {
+    const fresh = freshBench();
+    expect(untouched(benchOf("a"))).toBe(false);
+    expect(untouched(withShots(fresh, [sampleShot("code"), sampleShot("mobile")]))).toBe(false);
+    expect(untouched({ ...fresh, look: { ...fresh.look, layout: { ...fresh.look.layout, padding: 11 } } })).toBe(false);
+    expect(untouched({ ...fresh, look: { ...fresh.look, caption: { ...fresh.look.caption, enabled: true, title: "Release notes", autoTitle: false } } })).toBe(false);
+    expect(untouched({ ...fresh, backdrop: { blob: new Blob(["b"]), name: "wood" } })).toBe(false);
+    expect(untouched(withShot(fresh, "first", (shot) => ({ ...shot, crop: { x: 0, y: 0, w: 0.5, h: 1 } })))).toBe(false);
+  });
+});
+
+describe("the canvas for the first screenshot", () => {
+  const wide = defaultStyle.canvas;
+
+  it("stays wide for a wide or square one", () => {
+    expect(canvasFor({ width: 1440, height: 900 }, wide)).toBe(wide);
+    expect(canvasFor({ width: 800, height: 800 }, wide)).toBe(wide);
+  });
+
+  it("is 4:5 for a phone and wraps a whole page", () => {
+    expect(canvasFor({ width: 1170, height: 2532 }, wide)).toEqual({ mode: "preset", presetId: "4:5", width: 1080, height: 1350 });
+    expect(canvasFor({ width: 1440, height: 12_000 }, wide).mode).toBe("fit");
+  });
+
+  it("stays as somebody has chosen it", () => {
+    const square = { mode: "preset", presetId: "1:1", width: 1080, height: 1080 } as const;
+    expect(canvasFor({ width: 1170, height: 2532 }, square)).toBe(square);
+    const fit = { ...wide, mode: "fit" } as const;
+    expect(canvasFor({ width: 1170, height: 2532 }, fit)).toBe(fit);
   });
 });
 

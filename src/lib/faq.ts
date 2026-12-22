@@ -42,7 +42,7 @@ export const topics: Topic[] = [
       },
       {
         q: "What does \"Fit to image\" do?",
-        a: "It sizes the canvas around the screenshot instead of fitting the screenshot into a fixed canvas. The screenshot keeps its original resolution, and the margin decides how much of the backdrop shows around it.",
+        a: "It sizes the canvas around the screenshot instead of fitting the screenshot into a fixed canvas. The screenshot keeps its original resolution, and the margin decides how much of the backdrop shows around it. Only a picture larger than browsers can write is drawn smaller, and the editor then shows the percentage next to its size.",
       },
       {
         q: "Where are my own looks kept?",
@@ -72,7 +72,7 @@ export const topics: Topic[] = [
       },
       {
         q: "How large can the canvas and the export be?",
-        a: "A custom canvas can be up to 4096 pixels on each side, and exports are limited to about 64 megapixels so they stay inside browser canvas limits. Screenshots larger than 6000 pixels on a side are scaled down when you add them.",
+        a: "A custom canvas can be up to 4096 pixels on each side, and exports are limited to about 64 megapixels so they stay inside browser canvas limits. Screenshots with more than 40 megapixels are scaled down when you add them, and a message tells you the new size.",
       },
     ],
   },
@@ -82,7 +82,7 @@ export const topics: Topic[] = [
     entries: [
       {
         q: "Is a hidden area really gone from the export?",
-        a: "Yes, the exported image has new pixels in that place and the original ones are not in the file. But the shapes of blurred or pixelated letters can sometimes still be guessed. For passwords, keys and names use Cover, which paints one solid colour. The filling of a rectangle is translucent and hides nothing.",
+        a: "Yes, the exported image has new pixels in that place and the original ones are not in the file. Nothing you put on top brings them back: a lens or a blur only ever sees what is left. But the shapes of blurred or pixelated letters can sometimes still be guessed. For passwords, keys and names use Cover, which paints one solid colour. The filling of a rectangle is translucent and hides nothing.",
       },
       {
         q: "How do I hide something very small?",
@@ -94,7 +94,7 @@ export const topics: Topic[] = [
       },
       {
         q: "What is in a project file?",
-        a: "Everything needed to go on working: the look, the marks and the original pictures. That includes the parts you have hidden or cropped away, so share exported images, not project files. A project file ends in .shotframe and is an ordinary ZIP file inside.",
+        a: "Everything needed to go on working: the look, the marks and the original pictures. That includes the parts you have hidden or cropped away, so share exported images, not project files. If somebody else needs the project itself, choose Save without hidden areas: they are gone from that file for good. A project file ends in .shotframe and is an ordinary ZIP file inside.",
       },
     ],
   },

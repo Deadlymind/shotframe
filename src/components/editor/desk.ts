@@ -44,8 +44,16 @@ export type Desk = BenchState &
     setColor: (color: string) => void;
 
     section: SectionId | null;
-    /** Opens a section, or shuts it when it is what the placard shows already. */
+    /** Opens a section, or shuts it when it is open already and nothing else covers it. */
     openSection: (id: SectionId) => void;
+    /** True until the visitor has opened or shut one. */
+    resting: boolean;
+    /** The settings of the open section are out. On a phone they take the place of the shelf, so they have to be asked for. */
+    adjusting: boolean;
+    setAdjusting: (on: boolean) => void;
+    /** The visitor is giving the look a name, to keep it. */
+    keeping: boolean;
+    setKeeping: (on: boolean) => void;
 
     /** The area while somebody is cropping, as fractions of the whole picture. */
     cropping: Rect | null;
@@ -65,6 +73,11 @@ export function focusStage(): void {
   if (picture) picture.focus({ preventScroll: true });
   // The crop table stood in its place, and it comes back with the next frame.
   else requestAnimationFrame(() => find()?.focus({ preventScroll: true }));
+}
+
+/** Gives the keyboard to something that appears with the next drawing of the page. */
+export function focusSoon(selector: string): void {
+  requestAnimationFrame(() => document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true }));
 }
 
 export const DeskContext = createContext<Desk | null>(null);

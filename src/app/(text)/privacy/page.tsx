@@ -28,6 +28,7 @@ const sections: { title: string; body: string[] }[] = [
     title: "Hidden areas",
     body: [
       "When you blur, pixelate or cover a part of a screenshot, the exported image has new pixels there. The original ones are not in the file. The saved work and project files do contain the original screenshot, so that you can still move the area: share the exported image, not the project.",
+      "The project menu can also save a file without them. What was hidden or cropped away is then missing from that file for good.",
     ],
   },
   {
