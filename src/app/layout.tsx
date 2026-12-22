@@ -1,4 +1,5 @@
 import { LanguageRuntime } from "./language";
+import { DesignArrives } from "@/design/arrive";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Sora } from "next/font/google";
 import { ThemeProvider } from "@/components/site/theme-provider";
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} ${sora.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
+        <DesignArrives here="classic" />
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
           <Toaster position="bottom-left" richColors closeButton />

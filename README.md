@@ -4,6 +4,10 @@
 
 A free screenshot beautifier and annotator that runs entirely in the browser. There is no backend, database, authentication or paid API: screenshots are styled, annotated and exported on the user's device.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/shotframe/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 - **Add a screenshot**: paste it (Ctrl+V), drag and drop it or browse for it. Replacing the screenshot keeps the styling and the annotations.
@@ -160,7 +164,7 @@ The whole composition is one plain `Doc` object. `renderScene(canvas, doc, asset
 
 ## Privacy
 
-Nothing a user opens is sent anywhere. The app is static HTML, CSS and JavaScript. Images are read with the browser File and Clipboard APIs and exports are generated as local downloads. The only things saved are the light or dark theme preference and the style presets you save, both in `localStorage`. Presets hold settings only, never the screenshot or a background image.
+Nothing a user opens is sent anywhere. The app is static HTML, CSS and JavaScript. Images are read with the browser File and Clipboard APIs and exports are generated as local downloads. The only things saved are the language, the light or dark theme and the style presets you save, all in `localStorage`. Presets hold settings only, never the screenshot or a background image. The one cookie there is remembers the design if you change it.
 
 ## Limitations
 
