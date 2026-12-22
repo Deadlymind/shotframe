@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { HungLetter } from "@/components/site/hung";
 import { SavedWork } from "@/components/site/saved-work";
+import { DesignNote } from "@/design/DesignSwitch";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -71,6 +72,7 @@ export default function PrivacyPage() {
               {section.body.map((text) => (
                 <p key={text}>{text}</p>
               ))}
+              {section.title === "What the web server sees" ? <DesignNote /> : null}
             </section>
           ))}
           <p className="quiet">Last updated on 22 December 2026. If this policy changes, the new version appears on this page with a new date.</p>

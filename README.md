@@ -36,9 +36,13 @@ A framing shop for screenshots. Hang a plain screenshot on a painted wall, try f
 - Every tool works with the mouse, with fingers and with the keyboard. Press `?` for the shortcuts and Ctrl+K for all commands.
 - 20 languages, light and dark, and it works offline once it has been opened.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/shotframe/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Privacy
 
-Screenshots never leave the device. They are read with the File and Clipboard APIs, drawn on a canvas and saved as a download. The draft, your own looks, the language and the theme are kept in this browser, and the privacy page has a button that clears the saved work. A project file and the draft hold the original screenshots, with everything that is hidden in the export.
+Screenshots never leave the device. They are read with the File and Clipboard APIs, drawn on a canvas and saved as a download. The draft, your own looks, the language and the theme are kept in this browser, and the privacy page has a button that clears the saved work. The one cookie there is remembers the design if you change it. A project file and the draft hold the original screenshots, with everything that is hidden in the export.
 
 ## How it is built
 

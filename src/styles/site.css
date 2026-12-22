@@ -146,6 +146,9 @@
   .site-tools .pages-button {
     display: inline-grid;
   }
+  .site-tools .ld-design {
+    display: none;
+  }
   .brand {
     gap: 8px;
     font-size: 17px;
