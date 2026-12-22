@@ -133,6 +133,30 @@ test("frames the sample, undoes, redoes and exports what is on the wall", async 
   expect(problems).toEqual([]);
 });
 
+test("writes JPEG and WebP files as well", async ({ page }) => {
+  await open(page);
+  for (const [format, ending, mark] of [["JPEG", "jpg", "ffd8ff"], ["WebP", "webp", "52494646"]] as const) {
+    await page.getByRole("button", { name: "Export options" }).click();
+    const options = page.getByRole("dialog", { name: "Export options" });
+    await options.locator(".segments label", { hasText: format }).click();
+    await options.locator(".segments label", { hasText: "1x" }).click();
+    await expect(options.getByRole("slider", { name: "Quality" })).toBeVisible();
+    const download = await exported(page, () => options.getByRole("button", { name: "Export", exact: true }).click());
+    expect(download.suggestedFilename()).toBe(`Dashboard-1920x1080.${ending}`);
+    const bytes = await bytesOf(download);
+    expect(bytes.toString("hex", 0, mark.length / 2)).toBe(mark);
+    // A browser can open the file again, and it shows the wall in its own colour.
+    const file = await page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))]));
+      const ctx = new OffscreenCanvas(1, 1).getContext("2d");
+      ctx?.drawImage(bitmap, -20, -540);
+      return { size: [bitmap.width, bitmap.height], wall: [...(ctx?.getImageData(0, 0, 1, 1).data ?? [])] };
+    }, bytes.toString("base64"));
+    expect(file.size).toEqual([1920, 1080]);
+    expect(near(file.wall, "#8e9bff")).toBe(true);
+  }
+});
+
 test("finds the draft again after a reload", async ({ page }) => {
   await open(page);
   await page.locator('input[type="file"][multiple]').setInputFiles([shot("Invoice list.png", "#d9e4ff")]);
@@ -613,4 +637,66 @@ test("frames the picture on the home page with the keys alone and takes it to th
   await expect(section(page, "Backdrop")).toContainText("Solid");
   await section(page, "Position").click();
   await expect(placard(page).getByRole("slider", { name: "Rotation" })).toHaveValue("6");
+});
+
+test("counts what is left of a hidden key on the home page: all of it, or nothing", async ({ page }) => {
+  await page.goto("/");
+  const part = page.getByRole("region", { name: "Hidden means gone" });
+  const box = part.getByRole("group", { name: /^Box that hides the key/ });
+  await part.scrollIntoViewIfNeeded();
+  await expect(box).toBeVisible();
+  const left = part.locator(".opened-count strong");
+  const all = (await part.locator(".opened-count span").textContent())?.match(/[\d,]+/)?.[0] ?? "";
+  expect(all).toMatch(/^\d,\d{3}$/);
+  await expect(left).not.toHaveText(all);
+
+  await part.locator(".segments label", { hasText: "Cover" }).click();
+  await part.getByRole("button", { name: "Put the box over the key" }).click();
+  await expect(left).toHaveText("0");
+  await settle(page, 300);
+  await shoot(page, "shotframe-home-hidden");
+
+  // Pulled away from the key, the box hides nothing, and the whole key is in the file again.
+  await box.scrollIntoViewIfNeeded();
+  const [at, bench] = [await box.boundingBox(), await part.locator(".bench-picture").boundingBox()];
+  if (!at || !bench) throw new Error("There is no box to move.");
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2 - bench.height * 0.35, { steps: 5 });
+  await page.mouse.up();
+  await expect(left).toHaveText(all);
+});
+
+test("hangs up a screenshot dropped on the wall and downloads it in the marked sizes", async ({ page }) => {
+  const problems = watch(page);
+  await page.goto("/");
+  await expect(page.locator(".hang[data-hung]")).toBeVisible();
+  const { name, mimeType, buffer } = shot("Release.png", "#e8344a");
+  // What a browser hands over when a file is dragged in from another window.
+  const dataTransfer = await page.evaluateHandle(
+    ([data, title, type]) => {
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], title, { type }));
+      return transfer;
+    },
+    [buffer.toString("base64"), name, mimeType] as const,
+  );
+  const wall = page.locator(".shop");
+  await wall.dispatchEvent("dragenter", { dataTransfer });
+  await expect(page.getByText("Drop the screenshot to frame it")).toBeVisible();
+  await wall.dispatchEvent("drop", { dataTransfer });
+  await expect(page.getByText("Drop the screenshot to frame it")).toBeHidden();
+  await expect.poll(async () => (await placeOf(page.locator(".hang canvas"), [232, 52, 74]))?.width ?? 0).toBeGreaterThan(0.4);
+  await settle(page, 300);
+  await shoot(page, "shotframe-home-own");
+
+  await page.locator('.proof[data-size="banner"]').click();
+  const download = await exported(page, () => page.getByRole("button", { name: "Download 4 marked sizes" }).click());
+  expect(download.suggestedFilename()).toBe("Release in 4 sizes.zip");
+  expect(namesIn(await bytesOf(download)).sort()).toEqual(["Release-1080x1080.png", "Release-1080x1920.png", "Release-1200x630.png", "Release-1500x500.png"]);
+
+  await page.getByRole("link", { name: "Open this in the editor" }).click();
+  await expect(page.locator(".sheet[data-drawn]")).toBeVisible();
+  await expect(page.locator(".switcher-name")).toContainText("Release");
+  expect(problems).toEqual([]);
 });
