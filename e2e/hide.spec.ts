@@ -58,6 +58,9 @@ async function write(page: Page, name: string, look: object, shots: Parameters<t
   await open(page);
   await intake(page).setInputFiles([await project(name, look, shots)]);
   await expect(page.getByText(`Opened ${name}.shotframe`)).toBeVisible();
+  // The export waits for the first picture.
+  await expect(page.locator(".switcher-name")).toContainText(`1 of ${shots.length}`);
+  await expect(page.locator(".bar-run")).toBeEnabled();
   const files = await filesIn(await bytesOf(await exported(page)));
   expect(files.size).toBe(shots.length);
   return new Map([...files].map(([file, bytes]) => [file.replace(/-\d+x\d+\.png$/, ""), bytes]));
@@ -184,6 +187,7 @@ test("keeps a key covered while marks are laid over it, sent to the back and tak
   };
 
   // A weak blur, then a cover, then the cover goes to the back, below the blur.
+  await page.locator(".k-toast", { hasText: "It has a plain border around it." }).getByRole("button", { name: "Close" }).click();
   await page.keyboard.press("b");
   await drag(page, ...across(key, 0.06));
   await placard(page).getByRole("slider", { name: "Strength" }).press("Home");
@@ -261,29 +265,51 @@ test("says that a project still holds what is covered, and saves one that does n
   expect(problems).toEqual([]);
 });
 
+type Edges = { left: number; top: number; right: number; bottom: number };
+/** Where the line around the chosen mark and its handles lie on the page, without the thickness of their strokes. */
+const outlineOf = (page: Page): Promise<{ line: Edges; handles: Edges[] }> =>
+  page.locator(".outline").evaluate((element) => {
+    const svg = element as unknown as SVGSVGElement;
+    const matrix = svg.getScreenCTM() ?? new DOMMatrix();
+    const edges = (points: { x: number; y: number }[]) => {
+      const seen = points.map(({ x, y }) => new DOMPoint(x, y).matrixTransform(matrix));
+      const [xs, ys] = [seen.map(({ x }) => x), seen.map(({ y }) => y)];
+      return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+    };
+    const handles = [...svg.querySelectorAll("rect")].map(({ x, y, width, height }) => [x, y, width, height].map(({ baseVal }) => baseVal.value));
+    return { line: edges([...(svg.querySelector("polygon")?.points ?? [])]), handles: handles.map(([x, y, w, h]) => edges([{ x, y }, { x: x + w, y: y + h }])) };
+  });
+
 test("leaves a small area in sight between its handles", async ({ page }) => {
   await open(page);
   await stage(page).focus();
   await page.keyboard.press("x");
-  const sheet = await middleOf(stage(page));
-  await drag(page, [0.5 - 33 / sheet.width, 0.5 - 9 / sheet.height], [0.5 + 33 / sheet.width, 0.5 + 9 / sheet.height]);
-  await expect(placard(page).getByRole("heading", { name: "Cover", exact: true })).toBeVisible();
-  const [outline, handles] = [page.locator(".outline polygon").first(), page.locator(".outline rect")];
-  await expect(handles).toHaveCount(2);
-  const [area, first, second] = [await middleOf(outline), await middleOf(handles.first()), await middleOf(handles.last())];
-  expect(first.x + first.width).toBeLessThanOrEqual(area.x + 3);
-  expect(second.x).toBeGreaterThanOrEqual(area.x + area.width - 3);
   await settle(page, 200);
+  const sheet = await middleOf(stage(page));
+  const [width, height] = [66, 18];
+  await drag(page, [0.5 - width / 2 / sheet.width, 0.5 - height / 2 / sheet.height], [0.5 + width / 2 / sheet.width, 0.5 + height / 2 / sheet.height]);
+  await expect(placard(page).getByRole("heading", { name: "Cover", exact: true })).toBeVisible();
+  const handles = page.locator(".outline rect");
+  await expect(handles).toHaveCount(2);
+  const small = await outlineOf(page);
+  // The line leaves air around the area, and both handles lie beyond the line.
+  expect(Math.abs(small.line.right - small.line.left - width - 7)).toBeLessThan(2);
+  expect(Math.abs(small.line.bottom - small.line.top - height - 7)).toBeLessThan(2);
+  const [first, second] = small.handles;
+  expect(first.right).toBeLessThan(small.line.left + 0.5);
+  expect(second.left).toBeGreaterThan(small.line.right - 0.5);
   await shoot(page, "shotframe-small-cover");
 
   // They still pull the corners, without a jump at the start. A larger area gets all eight of them.
-  await page.mouse.move(second.left, second.top);
+  const [x, y] = [(second.left + second.right) / 2, (second.top + second.bottom) / 2];
+  await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(second.left + 5, second.top + 5, { steps: 2 });
-  await page.mouse.move(second.left + 80, second.top + 90, { steps: 4 });
+  await page.mouse.move(x + 5, y + 5, { steps: 2 });
+  await page.mouse.move(x + 80, y + 90, { steps: 4 });
   await page.mouse.up();
   await expect(handles).toHaveCount(8);
-  const grown = await middleOf(outline);
-  expect(Math.abs(grown.width - area.width - 80)).toBeLessThan(3);
-  expect(Math.abs(grown.height - area.height - 90)).toBeLessThan(3);
+  const { line } = await outlineOf(page);
+  expect(Math.abs(line.right - small.line.right - 80)).toBeLessThan(2);
+  expect(Math.abs(line.bottom - small.line.bottom - 90)).toBeLessThan(2);
+  expect(Math.abs(line.left - small.line.left) + Math.abs(line.top - small.line.top)).toBeLessThan(1);
 });

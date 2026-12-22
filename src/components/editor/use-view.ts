@@ -2,8 +2,8 @@
 import { type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
 import type { Size } from "@/lib/hooks";
 import { clamp } from "@/lib/shot/geometry";
-import type { Point } from "@/lib/shot/types";
-import { onPicture, shifted, type Sight, stepped, type View, WHOLE } from "@/lib/view";
+import type { Point, Rect } from "@/lib/shot/types";
+import { closeTo, onPicture, shifted, type Sight, stepped, type View, WHOLE } from "@/lib/view";
 
 /** Larger than this, a picture that fits anyway would only get blurry. */
 const LARGEST = 1.25;
@@ -15,8 +15,10 @@ type Asked = {
   sheet: RefObject<HTMLElement | null>;
   room: Size;
   canvas: Size;
-  /** Another picture is seen whole again. */
+  /** Another picture is seen afresh. */
   about: string;
+  /** The part that fills the room until the visitor looks at it in another way. */
+  close?: Rect | null;
   /** Show the whole picture, whatever has been asked for. */
   whole: boolean;
   /** Called when two fingers take over from one. */
@@ -39,18 +41,19 @@ export type Look = {
 };
 
 /** How close the visitor looks: with the buttons, the keys, Ctrl and the mouse wheel, or two fingers. */
-export function useView({ wall, sheet, room, canvas, about, whole, onPinch }: Asked): Look {
-  const [asked, setAsked] = useState<View>(WHOLE);
+export function useView({ wall, sheet, room, canvas, about, close, whole, onPinch }: Asked): Look {
+  const [asked, setAsked] = useState<View | null>(null);
   const [last, setLast] = useState(about);
   if (last !== about) {
     setLast(about);
-    setAsked(WHOLE);
+    setAsked(null);
   }
   const fit = room.w > 1 && room.h > 1 ? Math.max(0.02, Math.min(room.w / canvas.w, room.h / canvas.h, LARGEST)) : 0;
   const sight: Sight = { canvas, room, fit, most: Math.max(2, fit * 3) };
-  const view = whole || !fit ? WHOLE : onPicture(asked, sight);
+  const rest = close && fit ? closeTo(close, sight) : WHOLE;
+  const view = whole || !fit ? WHOLE : onPicture(asked ?? rest, sight);
   const change = (next: (now: View) => View) => {
-    if (fit && !whole) setAsked((now) => next(onPicture(now, sight)));
+    if (fit && !whole) setAsked((now) => next(onPicture(now ?? rest, sight)));
   };
 
   const fromMiddle = ({ x, y }: Point): Point => {

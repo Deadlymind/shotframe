@@ -23,6 +23,10 @@
   z-index: 2;
   pointer-events: none;
 }
+/* The lines of the sign reach higher than its letters, and must not take the clicks of the header. */
+.shop > .site-head {
+  z-index: 4;
+}
 .shop-front {
   flex: 1;
   display: flex;
@@ -174,6 +178,7 @@
   font-weight: 550;
   font-stretch: 95%;
   line-height: 1.2;
+  hyphens: auto;
 }
 .shelf-item:has(:checked) .shelf-name {
   font-weight: 750;
@@ -606,18 +611,23 @@
   .shop-room {
     display: contents;
   }
+  /* The frames stand above words that come before them in the page. Their row is there from the start, so nothing jumps when they arrive. */
   .shop-front {
     display: grid;
+    grid-template-rows: auto auto minmax(124px, auto) auto auto;
     align-content: start;
   }
+  .shop .sign {
+    grid-row: 1;
+  }
   .hang {
-    order: 1;
+    grid-row: 2;
     min-height: 0;
     height: min(78vw, 42svh);
     margin-inline: calc(var(--side) * -1);
   }
   .shelf {
-    order: 2;
+    grid-row: 3;
     grid-template-columns: none;
     grid-auto-flow: column;
     grid-auto-columns: 108px;
@@ -633,7 +643,7 @@
     scroll-snap-align: start;
   }
   .shop-words {
-    order: 3;
+    grid-row: 4;
     padding-block: 8px 20px;
   }
   .shop-words p {
@@ -644,7 +654,7 @@
     gap: 10px;
   }
   .shop .placard {
-    order: 4;
+    grid-row: 5;
     justify-self: stretch;
     max-width: none;
     margin-block-end: 26px;

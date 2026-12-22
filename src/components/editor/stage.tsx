@@ -3,11 +3,12 @@ import { type KeyboardEvent, type MouseEvent, type PointerEvent, useMemo, useRef
 import { Scene } from "@/components/picture/scene";
 import { t } from "@/i18n";
 import { firstPicture } from "@/lib/first";
-import { useMounted, useSize } from "@/lib/hooks";
-import { annBounds, annHandles, annotationAt, defaultAnnotationAt, evenly, type HandleId, hitTest, isBox, moveAnnotation, nudgeSize, resizeAnnotation } from "@/lib/shot/annotations";
+import { onlySample } from "@/lib/bench";
+import { PHONE, useMedia, useMounted, useSize } from "@/lib/hooks";
+import { annBounds, annHandles, annotationAt, defaultAnnotationAt, evenly, type HandleId, hitTest, isBox, moveAnnotation, nudgeSize, paintedBounds, resizeAnnotation } from "@/lib/shot/annotations";
 import { createAnnotation } from "@/lib/shot/defaults";
 import { canvasToImage, clamp, imageToCanvas } from "@/lib/shot/geometry";
-import type { Annotation, Point } from "@/lib/shot/types";
+import type { Annotation, Point, Rect } from "@/lib/shot/types";
 import { shotTitle } from "@/lib/titles";
 import type { View } from "@/lib/view";
 import { useDesk } from "./desk";
@@ -41,9 +42,14 @@ const cursors: Record<HandleId, string> = {
 const hold = (value: number, limit: number) => clamp(value, -limit, limit);
 /** Half the side of a handle, in pixels of the page. */
 const HANDLE = 6;
+/** The line around a mark leaves this much air, so that it covers neither its colour nor its edge. */
+const AIR = 3.5;
 /** A mark that is smaller than this on the page gets fewer handles, and they lie outside of it: it has to be seen what it covers. */
 const SMALL_MARK = 72;
-const BESIDE = HANDLE + 4;
+/** Two presses that are closer to each other than this, in milliseconds and in pixels, mean the same thing. */
+const TWICE = { time: 500, way: 6 };
+/** Below a narrower picture its size would run into the marks at the corners. */
+const NARROW = { alone: 312, withHint: 572 };
 
 /** A picture that is almost in the middle goes there. */
 const settle = (value: number) => (Math.abs(value) < 0.6 ? 0 : Math.round(value * 10) / 10);
@@ -57,6 +63,8 @@ export function Stage() {
   const sheet = useRef<HTMLDivElement>(null);
   const room = useSize(wall);
   const drag = useRef<Drag | null>(null);
+  /** What the last press was on. A card that opens after a first click moves the picture away from under the second. */
+  const last = useRef<{ id: string | null; time: number; client: Point }>({ id: null, time: -TWICE.time, client: { x: 0, y: 0 } });
   const [held, setHeld] = useState<string | null>(null);
   const [drawn, setDrawn] = useState(false);
   // Only a page that comes from the server has a picture that was made earlier. After a click on a link, the work is there at once.
@@ -67,7 +75,11 @@ export function Stage() {
     setHeld(null);
     desk.cancel();
   };
-  const look = useView({ wall, sheet, room, canvas: { w: W, h: H }, about: shot.id, whole: desk.away, onPinch: giveUp });
+  // On a phone, marks are made on a screenshot that fills the wall. What is around it matters to the other sections.
+  const phone = useMedia(PHONE);
+  const marking = phone && (desk.section === "marks" || tool !== "select" || selected !== null);
+  const close = useMemo(() => (marking && assets.image ? boundsOf([imageToCanvas(layout, 0, 0), imageToCanvas(layout, 1, 0), imageToCanvas(layout, 1, 1), imageToCanvas(layout, 0, 1)]) : null), [marking, assets.image, layout]);
+  const look = useView({ wall, sheet, room, canvas: { w: W, h: H }, about: shot.id, close, whole: desk.away, onPinch: giveUp });
   const { zoom, view } = look;
   const [width, height] = [Math.floor(W * zoom), Math.floor(H * zoom)];
 
@@ -76,16 +88,18 @@ export function Stage() {
     if (!shown || !zoom) return null;
     const { x, y, w, h } = annBounds(shown, iw, ih);
     const on = (px: number, py: number) => imageToCanvas(layout, px / iw, py / ih);
-    const corners = [on(x, y), on(x + w, y), on(x + w, y + h), on(x, y + h)];
-    const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) * zoom;
-    const small = shown.type !== "arrow" && Math.min(far(corners[0], corners[1]), far(corners[0], corners[3])) < SMALL_MARK;
-    const middle = on(x + w / 2, y + h / 2);
+    // Pixels of the page for one of the screenshot.
+    const px = zoom * layout.k * layout.s;
+    const small = shown.type !== "arrow" && Math.min(w, h) * px < SMALL_MARK;
+    // A shape is painted on both sides of its edge.
+    const by = (shown.type === "rect" || shown.type === "ellipse" ? x - paintedBounds(shown, iw, ih).x : 0) + AIR / px;
+    const corners = [on(x - by, y - by), on(x + w + by, y - by), on(x + w + by, y + h + by), on(x - by, y + h + by)];
     const handles = annHandles(shown, iw, ih)
       .filter(({ id }) => !small || !isBox(shown) || id === "nw" || id === "se")
       .map(({ id, x: hx, y: hy }) => {
-        const at = on(hx, hy);
-        const beside = small && id !== "source" ? BESIDE / zoom : 0;
-        return { id, corner: { x: hx / iw, y: hy / ih }, x: at.x + Math.sign(at.x - middle.x) * beside, y: at.y + Math.sign(at.y - middle.y) * beside };
+        const beyond = shown.type === "arrow" || id === "source" ? 0 : by + (small ? HANDLE / px : 0);
+        const at = on(hx + Math.sign(hx - (x + w / 2)) * beyond, hy + Math.sign(hy - (y + h / 2)) * beyond);
+        return { id, corner: { x: hx / iw, y: hy / ih }, ...at };
       });
     return { line: shown.type === "arrow" ? null : corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "), dashed: !isBox(shown), handles };
   }, [shown, layout, iw, ih, zoom]);
@@ -131,14 +145,21 @@ export function Stage() {
       drag.current = { kind: "look", from: view, client, moved: false };
       return;
     }
+    const before = last.current;
+    const again = event.timeStamp - before.time < TWICE.time && Math.hypot(client.x - before.client.x, client.y - before.client.y) < TWICE.way;
     if (tool !== "select") {
+      // Nobody wants two steps on the same spot.
+      if (again) return;
       const start = createAnnotation(tool, p.x, p.y, desk.color, shot.annotations);
+      last.current = { id: start.id, time: event.timeStamp, client };
       drag.current = { kind: "make", id: start.id, made: start, start, from: p, client, moved: false };
       setHeld(start.id);
       if (tool === "text" || tool === "step") desk.sketch((marks) => [...marks, start]);
       return;
     }
-    const hit = under(event, canvas);
+    const same = again ? doc.annotations.find(({ id }) => id === before.id) : undefined;
+    const hit = same ? { mark: same } : under(event, canvas);
+    last.current = { id: hit && "mark" in hit ? hit.mark.id : null, time: event.timeStamp, client };
     if (hit && "handle" in hit && selected) drag.current = { kind: "size", id: selected.id, start: selected, handle: hit.handle, off: { x: hit.corner.x - p.x, y: hit.corner.y - p.y }, client, moved: false };
     else if (hit && "mark" in hit) {
       drag.current = { kind: "move", id: hit.mark.id, from: p, client, moved: false };
@@ -251,9 +272,7 @@ export function Stage() {
 
   /** A second click opens a text, and looks closer where there is no mark. */
   const twice = (event: MouseEvent) => {
-    const canvas = canvasPoint(event);
-    const p = canvasToImage(layout, canvas.x, canvas.y);
-    const mark = annotationAt(doc.annotations, { x: p.x * iw, y: p.y * ih }, iw, ih, 6 / Math.max(0.001, zoom * layout.k * layout.s));
+    const mark = doc.annotations.find(({ id }) => id === last.current.id);
     if (mark?.type === "text") desk.write(mark.id);
     else if (mark || tool !== "select") return;
     else if (look.near) look.showWhole();
@@ -310,8 +329,8 @@ export function Stage() {
                   </svg>
                 ) : null}
               </div>
-              {tool === "select" && !shown ? <Grips zoom={zoom} /> : null}
-              <CropMarks />
+              {tool === "select" && !shown && !marking ? <Grips zoom={zoom} /> : null}
+              <CropMarks narrow={width < (onlySample(desk.bench) ? NARROW.withHint : NARROW.alone)} />
             </div>
           </div>
           <StageNote look={look} width={width} height={height} room={room} />
@@ -326,8 +345,15 @@ export function Stage() {
   );
 }
 
+/** The smallest upright box around some points. */
+function boundsOf(points: readonly Point[]): Rect {
+  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+
 /** Where the exported picture ends, marked on the wall the way printers mark a sheet. */
-function CropMarks() {
+function CropMarks({ narrow }: { narrow: boolean }) {
   return (
     <svg className="crop-marks" aria-hidden="true">
       <path d="M0-7V-19M-7 0H-19" />
@@ -335,10 +361,10 @@ function CropMarks() {
         <path d="M0-7V-19M7 0H19" />
       </svg>
       <svg y="100%" overflow="visible">
-        <path d="M0 7V19M-7 0H-19" />
+        <path d={narrow ? "M-7 0H-19" : "M0 7V19M-7 0H-19"} />
       </svg>
       <svg x="100%" y="100%" overflow="visible">
-        <path d="M0 7V19M7 0H19" />
+        <path d={narrow ? "M7 0H19" : "M0 7V19M7 0H19"} />
       </svg>
     </svg>
   );

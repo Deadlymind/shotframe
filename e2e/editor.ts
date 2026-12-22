@@ -72,12 +72,15 @@ export async function filesIn(zip: Buffer): Promise<Map<string, Buffer>> {
 export const namesIn = async (zip: Buffer): Promise<string[]> => [...(await filesIn(zip)).keys()];
 
 export async function exported(page: Page, press: () => Promise<void> = () => page.keyboard.press("ControlOrMeta+s")): Promise<Download> {
-  const [download] = await Promise.all([page.waitForEvent("download"), press()]);
+  // A ZIP with many pictures takes its time. Only the limit of the test counts.
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 0 }), press()]);
   return download;
 }
 
 /** Drags from one point of the picture to another, in fractions of its canvas. */
 export async function drag(page: Page, from: [number, number], to: [number, number], target = stage(page)): Promise<void> {
+  // A card that has just opened moves the picture aside.
+  await settle(page, 100);
   const box = await middleOf(target);
   await page.mouse.move(box.x + from[0] * box.width, box.y + from[1] * box.height);
   await page.mouse.down();

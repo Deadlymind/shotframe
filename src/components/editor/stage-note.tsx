@@ -8,6 +8,7 @@ import type { Size } from "@/lib/hooks";
 import { cropPixels } from "@/lib/shot/crop";
 import { canvasName } from "@/lib/shot/describe";
 import type { Rect } from "@/lib/shot/types";
+import { seenOf } from "@/lib/view";
 import { useLocale } from "@/use-locale";
 import { useDesk } from "./desk";
 import type { Look } from "./use-view";
@@ -29,7 +30,8 @@ type Props = {
 function Note({ look, width, height, room, children }: Props & { children: ReactNode }) {
   useLocale();
   const { away } = useDesk();
-  const { near, nearest, zoom, step, showWhole } = look;
+  const { view, near, nearest, zoom, step, showWhole } = look;
+  const [across, down] = [seenOf(width, view.x, room.w), seenOf(height, view.y, room.h)];
   const closer = () => step(STEP);
   const back = () => step(1 / STEP);
   const [group, zoomIn, zoomOut, whole] = [t("View"), t("Zoom in"), t("Zoom out"), t("Show the whole picture")];
@@ -39,7 +41,7 @@ function Note({ look, width, height, room, children }: Props & { children: React
     { id: "zoom-whole", title: whole, group, keys: "0", when: !away, run: showWhole, also: "fit zoom reset" },
   ]);
   return (
-    <div className="below" style={{ width: Math.min(width, room.w), height: Math.min(height, room.h), "--room": `${room.w}px` } as CSSProperties}>
+    <div className="below" style={{ width: across.size, height: down.size, translate: `${across.shift}px ${down.shift}px`, "--room": `${room.w}px` } as CSSProperties}>
       <div className="sheet-note" data-user-content="">
         {children}
         <span className="zoom" role="group" aria-label={t("Zoom")}>

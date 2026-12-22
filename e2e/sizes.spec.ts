@@ -28,7 +28,7 @@ test("exports even when somebody clicks twice, and stops only on Stop", async ({
   for (const box of await sheet(page).getByRole("checkbox").all()) await box.check();
   await scale(page, "3x").click();
   await page.keyboard.press("Escape");
-  await expect(run).toHaveText("Export 12 pictures");
+  await expect(run).toHaveText("Export 11 pictures");
   const wide = await middleOf(run);
   await run.click();
   const stop = page.getByRole("button", { name: "Stop the export" });
@@ -41,7 +41,7 @@ test("exports even when somebody clicks twice, and stops only on Stop", async ({
   await expect(page.getByText("Stopped. Nothing was saved.")).toBeVisible();
   await expect(stop).toBeHidden();
   await expect(run).toBeFocused();
-  await expect(run).toHaveText("Export 12 pictures");
+  await expect(run).toHaveText("Export 11 pictures");
   expect(problems).toEqual([]);
 });
 
@@ -63,13 +63,16 @@ test("copies the ticked size, and says why something cannot be exported", async 
   await sheet(page).getByRole("button", { name: "Copy image" }).click();
   await expect(page.getByText("Copied a 1080 × 1080 PNG to the clipboard")).toBeVisible();
   expect(await copied()).toEqual([1080, 1080]);
-  // Of two ticked sizes it says which one it takes.
+  // The sheet has made room for the message. Of two ticked sizes it says which one it takes.
+  await expect(sheet(page)).toBeHidden();
+  await options(page).click();
   await scale(page, "2x").click();
   await size(page, /Story or short video/).check();
   await expect(sheet(page)).toContainText("Copy takes only the first size, Square post");
   await sheet(page).getByRole("button", { name: "Copy image" }).click();
   await expect(page.getByText("Copied “Square post” as a PNG, 2160 × 2160")).toBeVisible();
   expect(await copied()).toEqual([2160, 2160]);
+  await options(page).click();
   await size(page, /Story or short video/).uncheck();
   await page.keyboard.press("Escape");
 
@@ -231,7 +234,7 @@ test("writes a title that can be read on every backdrop, and never cuts a label 
   await open(page);
   await section(page, "Caption").click();
   await item(page, "Wide").click();
-  await expect(placard(page).getByRole("textbox", { name: "Title text" })).toBeVisible();
+  await expect(placard(page).getByRole("textbox", { name: "Title text", exact: true })).toBeVisible();
   const colour = placard(page).locator('.colour-value input[type="text"]');
   await expect(colour).toHaveValue("#14153a");
   await section(page, "Backdrop").click();

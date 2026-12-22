@@ -16,6 +16,12 @@ import type { Exporter } from "./use-export";
 /** "Export" for one picture, and the number of pictures when there are more. */
 export const exportLabel = (count: number): string => plural(Math.max(1, count), "Export", "Export {count} pictures");
 
+/** Closes the sheet first: the message that follows hangs in the same corner. */
+const leave = (event: { currentTarget: Element }, run: () => Promise<void>) => {
+  closeFlyout(event.currentTarget);
+  void run();
+};
+
 /** Everything about the file: how many, which sizes, which format. */
 export function ExportPanel({ exporter }: { exporter: Exporter }) {
   useLocale();
@@ -91,20 +97,12 @@ export function ExportPanel({ exporter }: { exporter: Exporter }) {
           </p>
         ) : null}
         {clear ? <p className="quiet">{options.format === "jpeg" ? "JPEG has no transparency, so the backdrop becomes white." : "The backdrop stays transparent."}</p> : null}
-        <button
-          type="button"
-          className="btn btn-main"
-          disabled={blocked}
-          onClick={(event) => {
-            closeFlyout(event.currentTarget);
-            void start();
-          }}
-        >
+        <button type="button" className="btn btn-main" disabled={blocked} onClick={(event) => leave(event, start)}>
           <Download size={20} aria-hidden="true" />
           <span data-user-content="">{exportLabel(count)}</span>
         </button>
         <div className="export-more">
-          <button type="button" className="btn" disabled={blocked} onClick={() => void copyImage()}>
+          <button type="button" className="btn" disabled={blocked} onClick={(event) => leave(event, copyImage)}>
             <ClipboardCopy size={20} aria-hidden="true" />
             <span>Copy image</span>
           </button>

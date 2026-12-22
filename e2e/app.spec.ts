@@ -232,6 +232,26 @@ test("draws marks with the mouse and really covers what is below", async ({ page
   expect(problems).toEqual([]);
 });
 
+test("opens a label with a double click, although its card moves the picture in between", async ({ page }) => {
+  await open(page);
+  await page.keyboard.press("t");
+  await drag(page, [0.45, 0.5], [0.45, 0.5]);
+  await page.keyboard.type("Look here");
+  await page.keyboard.press("Escape");
+  await section(page, "Look").click();
+  await expect(placard(page)).toBeHidden();
+  await settle(page, 200);
+  const hand = await middleOf(stage(page));
+  await page.mouse.click(hand.x + 0.45 * hand.width + 8, hand.y + 0.5 * hand.height + 6);
+  await page.waitForTimeout(120);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  const words = placard(page).getByRole("textbox", { name: "Label text" });
+  await expect(words).toBeFocused();
+  await expect(words).toHaveValue("Look here");
+  expect(hand.x - (await middleOf(stage(page))).x).toBeGreaterThan(20);
+});
+
 test("looks closer to hide one small word exactly", async ({ page }) => {
   const problems = watch(page);
   await open(page);
@@ -260,13 +280,16 @@ test("looks closer to hide one small word exactly", async ({ page }) => {
   expect(Math.abs(close.x + (word.x + word.width / 2) * close.width - at.x)).toBeLessThan(2.5);
   expect(Math.abs(close.y + (word.y + word.height / 2) * close.height - at.y)).toBeLessThan(2.5);
 
-  // Now it is large enough to be covered to the pixel.
+  // Now it is large enough to be covered to the pixel. The card of the tool moves the picture aside first.
   await page.keyboard.press("x");
-  const [w, h] = [(word.width * close.width) / 2 + 3, (word.height * close.height) / 2 + 3];
-  await page.mouse.move(at.x - w, at.y - h);
+  await settle(page, 200);
+  const held = await middleOf(stage(page));
+  const [left, top] = [held.x + word.x * held.width - 3, held.y + word.y * held.height - 3];
+  const [right, bottom] = [left + word.width * held.width + 6, top + word.height * held.height + 6];
+  await page.mouse.move(left, top);
   await page.mouse.down();
-  await page.mouse.move(at.x, at.y, { steps: 3 });
-  await page.mouse.move(at.x + w, at.y + h, { steps: 3 });
+  await page.mouse.move((left + right) / 2, (top + bottom) / 2, { steps: 3 });
+  await page.mouse.move(right, bottom, { steps: 3 });
   await shoot(page, "shotframe-closer");
   await page.mouse.up();
   await expect(placard(page).getByRole("heading", { name: "Cover", exact: true })).toBeVisible();
@@ -282,6 +305,7 @@ test("looks closer to hide one small word exactly", async ({ page }) => {
   await page.keyboard.press("+");
   await page.getByRole("button", { name: "Zoom in" }).click();
   await expect.poll(percent).toBeGreaterThan(first * 2);
+  await settle(page, 200);
   const before = await stage(page).boundingBox();
   await page.mouse.move(at.x - 60, at.y + 40);
   await page.mouse.down();
@@ -592,15 +616,24 @@ test("has every section on a phone, within reach of the thumb", async ({ page })
   await section(page, "Annotations").click();
   await page.getByRole("button", { name: /^Text label/ }).click();
   await small();
+  // While marks are made, the screenshot is as wide as the screen. What hangs around it can wait.
+  const hand = await sheet();
+  expect(hand.width).toBeGreaterThan(sizes.phone.width * 1.25);
   await shoot(page, "shotframe-phone-tool");
-  await stage(page).click({ position: { x: 120, y: 90 } });
+  await stage(page).click({ position: { x: Math.round(hand.width * 0.36), y: Math.round(hand.height * 0.4) } });
   await page.keyboard.type("Hello from a phone");
   await expect(placard(page).getByRole("textbox", { name: "Label text" })).toHaveValue("Hello from a phone");
   await small();
   await shoot(page, "shotframe-phone-text");
+  // What can be done with a mark stands beside its name.
+  await placard(page).getByRole("button", { name: "Duplicate" }).click();
+  await expect(section(page, "Annotations")).toContainText("2 marks");
+  await placard(page).getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(section(page, "Annotations")).toContainText("1 mark");
   // The settings take the place of the shelf, and give it back.
   await section(page, "Backdrop").click();
   await small();
+  expect((await sheet()).width).toBeLessThanOrEqual(sizes.phone.width);
   await shoot(page, "shotframe-phone-backdrop");
   await shelf.getByRole("button", { name: "Settings" }).click();
   await expect(placard(page).getByRole("heading", { name: "Backdrop" })).toBeVisible();

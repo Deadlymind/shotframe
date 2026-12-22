@@ -25,12 +25,22 @@ body:has(.room) .k-sheet-keys {
 body:has(.room) .k-shortcut-groups {
   columns: 280px;
 }
-/* Messages hang at the top of the wall, between the rail and the placard, where they cover nothing that can be pressed. */
+/* Messages hang in the corner below the export, or beside the placard when there is one. They cover little of the picture there. */
 @media (min-width: 900px) and (min-height: 501px), (min-width: 1081px) {
   body:has(.room) .k-toasts:not([popover]) {
     top: var(--below-bar, 118px);
     bottom: auto;
-    inset-inline: 57px 322px;
+    inset-inline: 57px 6px;
+    align-items: flex-end;
+  }
+  body:has(.floor[data-card]) .k-toasts:not([popover]) {
+    inset-inline-end: 322px;
+  }
+}
+/* The sheet of the export lies over the end of the wall, so they hang beside it. */
+@media (min-width: 1081px) {
+  body:has(.export-sheet:popover-open) .k-toasts:not([popover]) {
+    inset-inline-end: 684px;
   }
 }
 .flips:dir(rtl) {
@@ -209,6 +219,9 @@ body:has(.room) .k-shortcut-groups {
 }
 .export > .field:not(.export-sizes) {
   grid-column: 1 / -1;
+}
+.export-sizes {
+  gap: 2px;
 }
 .export-sizes .check {
   min-height: 34px;
@@ -896,6 +909,7 @@ body:has(.room) .k-shortcut-groups {
 .check input {
   flex: none;
   width: 20px;
+  min-height: 0;
   height: 20px;
   margin: 0;
   accent-color: var(--ink);
@@ -1218,9 +1232,31 @@ body:has(.room) .k-shortcut-groups {
   margin: -12px -20px -11px auto;
   padding: 12px 20px 11px 18px;
   background: var(--wall);
+  transition: background-color 0.2s;
 }
 .item-keep:dir(rtl) {
   padding: 12px 18px 11px 20px;
+}
+/* What passes below it fades out. */
+.item-keep::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 100%;
+  width: 26px;
+  background: linear-gradient(to right, transparent, var(--wall));
+  pointer-events: none;
+}
+.item-keep:dir(rtl)::before {
+  background: linear-gradient(to left, transparent, var(--wall));
+}
+/* It has a piece of the wall behind it, so the ring goes around what is seen of it. */
+:is(.item-keep, .shelf-more):focus-visible {
+  outline: none;
+}
+:is(.item-keep, .shelf-more):focus-visible .print {
+  outline: 3px solid var(--on-wall);
+  outline-offset: 3px;
 }
 .shelf-more {
   display: none;
@@ -1476,6 +1512,9 @@ body:has(.room) .k-shortcut-groups {
     margin: 0;
     padding: 0;
   }
+  .item-keep::before {
+    content: none;
+  }
   .shelf-more {
     position: sticky;
     z-index: 2;
@@ -1485,6 +1524,7 @@ body:has(.room) .k-shortcut-groups {
     margin: -10px -14px -12px -16px;
     padding: 10px 14px 12px 16px;
     background: var(--wall);
+    transition: background-color 0.2s;
   }
   .shelf-more:dir(rtl) {
     margin: -10px -16px -12px -14px;
@@ -1536,6 +1576,7 @@ body:has(.room) .k-shortcut-groups {
   }
   .card > header {
     position: static;
+    z-index: auto;
     padding-block: 4px 0;
   }
   .card-body {
@@ -1720,21 +1761,21 @@ body:has(.room) .k-shortcut-groups {
   .bar .bar-export .btn-main > svg {
     display: none;
   }
-  /* The format stands here where there is room for it. Otherwise it drops below the edge of the button. */
+  /* The format is always there. The arrow beside it drops below the edge of the button where there is no room for it. */
   .bar-side {
     flex: 0 1000 auto;
-    min-width: 42px;
+    min-width: 66px;
   }
   .bar .bar-export .bar-options {
     flex: 1 1 auto;
-    flex-flow: row-reverse wrap;
+    flex-wrap: wrap;
     height: 44px;
-    padding-block: 0;
+    padding: 0 8px;
     overflow: hidden;
   }
-  .bar .bar-options svg {
-    order: -1;
+  .bar .bar-options :is(.num, svg) {
     height: 40px;
+    line-height: 40px;
   }
 }
 
