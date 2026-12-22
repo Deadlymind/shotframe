@@ -3,7 +3,7 @@ import { holdsMore } from "./clean";
 import { groundOf, touched, type Veil, veilsOf } from "./hide";
 import type { Annotation, RedactAnn, Shot } from "./types";
 
-const mark = (id: string, type: RedactAnn["type"], x: number, w: number): Annotation => ({ id, type, color: "#14153a", x, y: 0.1, w, h: 0.2, strength: 14 });
+const mark = (id: string, type: RedactAnn["type"], x: number, w: number): RedactAnn => ({ id, type, color: "#14153a", x, y: 0.1, w, h: 0.2, strength: 14 });
 const names = (veils: readonly Veil[]) => veils.map(({ type, area }) => `${type} ${area.x}`);
 
 describe("the order in which things are hidden", () => {
