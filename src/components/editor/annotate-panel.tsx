@@ -106,8 +106,7 @@ function SelectedSection() {
       ) : null}
       {a.type === "blur" || a.type === "pixelate" ? (
         <p className="text-xs text-muted-foreground">
-          The hidden pixels are replaced in the exported image, not covered by a layer.{" "}
-          {a.type === "blur" ? "For passwords and keys, pixelate with a large block is harder to reverse than blur." : "Use a block size large enough that nothing is legible."}
+          Remove passwords and keys before adding a screenshot. Blurred or pixelated text can still be readable.
         </p>
       ) : null}
       <div className="grid grid-cols-4 gap-1.5 pt-1">
@@ -147,7 +146,7 @@ export function AnnotatePanel() {
               className={cn("h-auto min-h-7 justify-start gap-1.5 px-2 py-1 text-xs", tool === t.id && "border-brand/50 bg-brand-soft text-brand hover:bg-brand-soft hover:text-brand")}
             >
               <t.icon className="size-3.5" />
-              <span className="min-w-0 text-start leading-tight whitespace-normal [overflow-wrap:anywhere]">{t.label.split(" ")[0]}</span>
+              <span className="min-w-0 text-start leading-tight whitespace-normal [overflow-wrap:anywhere]">{t.id === "step" ? "Step" : t.label.split(" ")[0]}</span>
             </Button>
           ))}
         </div>

@@ -32,7 +32,7 @@ const features = [
   { icon: SunDim, title: "Shadows and borders", text: "Seven shadow presets or a custom one with colour, blur and offset, plus an optional border." },
   { icon: Ratio, title: "Sized for where it goes", text: "16:9, 4:3, 1:1, 4:5 and 9:16, common post, story, banner and link-preview sizes, a custom size, or fit to the image." },
   { icon: MoveUpRight, title: "Annotations that point", text: "Arrows, rectangles, ellipses, text labels, numbered steps and a highlighter. Select, move, resize, recolour and reorder." },
-  { icon: EyeOff, title: "Blur and pixelate for real", text: "Hidden regions replace the pixels in the exported file. They are not an overlay that can be peeled off." },
+  { icon: EyeOff, title: "Blur and pixelate", text: "Hidden regions replace the pixels in the exported file. They are not an overlay that can be peeled off." },
   { icon: Type, title: "Caption and watermark", text: "Add a title and subtitle above or below, and an optional small watermark in any corner." },
   { icon: Download, title: "Crisp exports", text: "PNG, JPEG or WebP at 1x, 2x or 3x, or copy straight to the clipboard. The export matches the preview pixel for pixel." },
   { icon: Layers, title: "Presets you can keep", text: "Eight built-in looks, and your own styles saved in this browser so every screenshot matches." },
@@ -192,9 +192,8 @@ export default function HomePage() {
             </div>
             <h2 className="mt-5 text-3xl font-semibold tracking-tight">Screenshots show a lot. Keep them to yourself.</h2>
             <p className="mt-4 text-muted-foreground">
-              Inboxes, dashboards, customer names, half-finished work: screenshots are full of things that should not sit on
-              someone else&apos;s server. ShotFrame has no server. The image is read, styled and exported by your browser,
-              and it is gone when you close the tab.
+              A screenshot can reveal customer names, private messages or work in progress. ShotFrame edits and exports it
+              right in your browser. Closing the tab clears the working copy.
             </p>
           </div>
           <ul className="space-y-3 text-sm">
@@ -202,7 +201,7 @@ export default function HomePage() {
               "No upload, no account, no analytics",
               "Blur and pixelate change the exported pixels",
               "Works offline once the page has loaded",
-              "Only presets and the theme are saved, on your device",
+              "Your language, theme and presets are saved on this device",
             ].map((line) => (
               <li key={line} className="flex items-start gap-2.5 rounded-xl border bg-background px-4 py-3">
                 <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand" /> {line}

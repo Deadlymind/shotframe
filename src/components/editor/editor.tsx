@@ -77,6 +77,7 @@ function EditorShell() {
 }
 
 function EmptyState({ onPick, onPaste, onSample }: { onPick: () => void; onPaste: () => void; onSample: (id: SampleId) => void }) {
+  const [before, after] = t("Paste a screenshot with {shortcut}, drop a file anywhere or choose an image. It stays on this device.").split("{shortcut}");
   return (
     <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto p-4">
       <div className="bg-dotgrid my-auto w-full max-w-xl rounded-3xl border border-dashed border-brand/40 p-6 text-center sm:p-10">
@@ -84,8 +85,8 @@ function EmptyState({ onPick, onPaste, onSample }: { onPick: () => void; onPaste
           <ImageUp className="size-7" />
         </div>
         <h1 className="mt-5 text-2xl font-semibold tracking-tight">Add a screenshot</h1>
-        <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-          Paste with <kbd className="rounded border px-1 font-mono text-xs">Ctrl</kbd> + <kbd className="rounded border px-1 font-mono text-xs">V</kbd>, drop a file anywhere, or choose one. It never leaves this device.
+        <p translate="no" className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
+          {before}<bdi dir="ltr" className="whitespace-nowrap"><kbd className="rounded border px-1 font-mono text-xs">Ctrl</kbd> + <kbd className="rounded border px-1 font-mono text-xs">V</kbd></bdi>{after}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button type="button" size="lg" onClick={onPick} className="bg-brand text-brand-foreground hover:bg-brand/90">

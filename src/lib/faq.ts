@@ -1,7 +1,7 @@
 export const faqs: { q: string; a: string }[] = [
   {
     q: "Is ShotFrame really free?",
-    a: "Yes. ShotFrame is free to use with no account, no export limit and no forced watermark. The watermark option is off by default and only adds text that you type yourself.",
+    a: "Yes. You can export as many images as you like without an account. Watermarks are off by default. If you add one, you can edit its text.",
   },
   {
     q: "Are my screenshots uploaded anywhere?",
@@ -21,7 +21,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Is a blurred or pixelated area really hidden in the export?",
-    a: "Yes. Blur and pixelate replace the pixels of the screenshot inside the region before anything is exported; they are not a see-through layer on top, and the original pixels are not stored in the file. For passwords, keys and other secrets, prefer pixelate with a large block size, or a filled rectangle, because a light blur of large text can still be guessed.",
+    a: "The exported image replaces the original pixels, but blurred or pixelated text can still be readable. Rectangle fills are translucent. Remove sensitive details before adding the screenshot.",
   },
   {
     q: "Can I export with a transparent background?",
@@ -41,7 +41,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Where are my presets saved?",
-    a: "In your browser's local storage, on this device only. A preset stores the canvas size, background, frame, spacing, 3D, shadow, border and text styling, but never the screenshot or its annotations. Clearing the site's data in your browser removes them.",
+    a: "Your browser saves presets on this device. They include styling, the frame address and title, and watermark text. Images, annotations and caption text are excluded.",
   },
   {
     q: "Why does copying the image not work in my browser?",

@@ -201,7 +201,7 @@ function WatermarkSection() {
             aria-label="Watermark text"
             value={w.text}
             maxLength={80}
-            placeholder="yourname.example"
+            placeholder="Made with ShotFrame"
             className="h-8 text-xs"
             dir="auto"
             onChange={(e) => patch("watermark", { text: e.target.value, autoText: false }, "w.text")}

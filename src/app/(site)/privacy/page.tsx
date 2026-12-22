@@ -32,14 +32,15 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Data we collect",
     body: [
-      "ShotFrame does not collect, store or transmit your screenshots, their file names, the text you type into captions, labels or watermarks, or any personal information.",
+      "ShotFrame never sends your screenshots, file names, captions, labels or watermarks to our servers.",
       "The site is delivered as static files. Like any website, the hosting provider that serves those files may keep standard technical access logs (such as IP address, browser type and time of request) for security and reliability. These logs never contain your images.",
     ],
   },
   {
     title: "Cookies and local storage",
     body: [
-      "ShotFrame does not use tracking or advertising cookies. Two things are saved in your browser's local storage so they persist between visits: your light or dark theme preference, and any style presets you choose to save (canvas size, colours, frame and similar settings). Presets never contain image data. You can delete them in the editor or by clearing the site's data in your browser.",
+      "ShotFrame uses no tracking or advertising cookies. Your browser remembers your language and theme. You can delete presets in the editor or clear site data in your browser.",
+      "Your browser saves presets on this device. They include styling, the frame address and title, and watermark text. Images, annotations and caption text are excluded.",
     ],
   },
   {
@@ -51,7 +52,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Third parties",
     body: [
-      "No third-party analytics, advertising or tracking scripts are loaded by the application. Captions and labels are drawn with fonts already installed on your device, and the sample screenshots are drawn by the app itself, so nothing is fetched from other sites while you work.",
+      "ShotFrame draws the samples in your browser using fonts from this site and your device. It loads no third-party analytics, advertising or tracking scripts.",
     ],
   },
   {
@@ -71,7 +72,7 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
       <p className="text-sm font-medium text-brand">Privacy</p>
       <h1 className="mt-2 text-4xl font-semibold tracking-tight">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 18, 2026</p>
+      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 22, 2026</p>
       <div className="mt-8 flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft/60 p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />
         <p className="text-[15px]">

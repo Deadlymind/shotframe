@@ -89,8 +89,7 @@ export function PresetsPanel() {
           </Button>
         </form>
         <p className="text-xs text-muted-foreground">
-          Presets keep the canvas size, background, frame, spacing, 3D, shadow, border and text styling. They are stored in this browser only.
-          {doc.background.kind === "image" ? " A background image is not stored with a preset." : ""}
+          Your browser saves presets on this device. They include styling, the frame address and title, and watermark text. Images, annotations and caption text are excluded.
         </p>
       </Section>
       {userPresets.length > 0 ? (
