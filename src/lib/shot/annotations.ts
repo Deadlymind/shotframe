@@ -5,12 +5,18 @@ import { annotationUnit, getMeasureCtx } from "./geometry";
 import { roundRectPath } from "./frames";
 import { graphemes, textDirection } from "./text";
 import { t } from "../../i18n";
-import type { Annotation, AnnotationType, BoxAnn, Point, Rect, ShotImage, TextAnn } from "./types";
+import type { Annotation, AnnotationType, BoxAnn, MagnifierAnn, Point, Rect, RedactAnn, ShotImage, SpotlightAnn, TextAnn } from "./types";
 
 /** Everything here works in screenshot pixels: (0, 0) is the screenshot's top-left corner. */
 
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+export function isRedaction(a: Annotation): a is RedactAnn {
+  return a.type === "blur" || a.type === "pixelate" || a.type === "cover";
+}
+
 export function isBox(a: Annotation): a is BoxAnn {
-  return a.type === "rect" || a.type === "ellipse" || a.type === "highlight" || a.type === "blur" || a.type === "pixelate";
+  return a.type === "rect" || a.type === "ellipse" || a.type === "highlight" || a.type === "spotlight" || isRedaction(a);
 }
 
 function textMetrics(a: TextAnn, unit: number): { fs: number; lines: string[]; lineH: number; padX: number; padY: number; width: number; font: string } {
@@ -40,7 +46,8 @@ export function annBounds(a: Annotation, iw: number, ih: number): Rect {
       const m = textMetrics(a, unit);
       return { x: a.x * iw, y: a.y * ih, w: m.width + m.padX * 2, h: m.lines.length * m.lineH + m.padY * 2 };
     }
-    case "step": {
+    case "step":
+    case "magnifier": {
       const d = a.size * unit;
       return { x: a.x * iw - d / 2, y: a.y * ih - d / 2, w: d, h: d };
     }
@@ -59,12 +66,17 @@ function clipRegion(r: Rect, iw: number, ih: number): Rect | null {
   return x1 - x0 >= 1 && y1 - y0 >= 1 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
 }
 
-/** Blur and pixelate regions. They replace screenshot pixels, so they are painted first. */
+/** Blurred, pixelated and covered areas. They replace screenshot pixels, so they are painted first. */
 export function drawRedaction(ctx: CanvasRenderingContext2D, a: Annotation, dc: DrawContext): void {
-  if (a.type !== "blur" && a.type !== "pixelate") return;
+  if (!isRedaction(a)) return;
   const { image, iw, ih } = dc;
   const region = clipRegion(annBounds(a, iw, ih), iw, ih);
   if (!region) return;
+  if (a.type === "cover") {
+    ctx.fillStyle = a.color;
+    ctx.fillRect(region.x, region.y, region.w, region.h);
+    return;
+  }
   if (!image) {
     ctx.fillStyle = "rgba(120, 120, 130, 0.6)";
     ctx.fillRect(region.x, region.y, region.w, region.h);
@@ -96,13 +108,112 @@ export function drawRedaction(ctx: CanvasRenderingContext2D, a: Annotation, dc: 
   ctx.restore();
 }
 
-export function drawAnnotation(ctx: CanvasRenderingContext2D, a: Annotation, dc: DrawContext): void {
+function lightPath(ctx: CanvasRenderingContext2D, a: SpotlightAnn, iw: number, ih: number): void {
+  const b = annBounds(a, iw, ih);
+  if (a.round) ctx.ellipse(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
+  else roundRectPath(ctx, b.x, b.y, b.w, b.h, Math.min(8 * annotationUnit(iw, ih), Math.min(b.w, b.h) / 2));
+}
+
+/** Dims the picture once, with a hole for every spotlight. Two lights that overlap both stay bright. */
+export function drawSpotlights(ctx: CanvasRenderingContext2D, annotations: readonly Annotation[], dc: DrawContext): void {
+  const lights = annotations.filter((a): a is SpotlightAnn => a.type === "spotlight" && a.w > 0 && a.h > 0);
+  if (!lights.length) return;
+  const { iw, ih } = dc;
+  ctx.save();
+  // Each clip keeps what is outside one light, so together they keep what is outside all of them.
+  for (const light of lights) {
+    ctx.beginPath();
+    ctx.rect(0, 0, iw, ih);
+    lightPath(ctx, light, iw, ih);
+    ctx.clip("evenodd");
+  }
+  ctx.fillStyle = `rgba(12, 13, 38, ${(Math.max(...lights.map((light) => light.strength)) / 100).toFixed(3)})`;
+  ctx.fillRect(0, 0, iw, ih);
+  ctx.restore();
+}
+
+/**
+ * The lens shows the picture as it is after blurring, pixelating and covering: it must never enlarge
+ * something that another mark hides.
+ */
+function drawMagnifier(ctx: CanvasRenderingContext2D, a: MagnifierAnn, dc: DrawContext, redactions: readonly RedactAnn[]): void {
+  const { iw, ih, image } = dc;
+  const unit = annotationUnit(iw, ih);
+  const cx = a.x * iw;
+  const cy = a.y * ih;
+  const sx = a.sx * iw;
+  const sy = a.sy * ih;
+  const r = (a.size * unit) / 2;
+  const sr = r / a.zoom;
+  const apart = Math.hypot(cx - sx, cy - sy);
+  const line = 3 * unit;
+  if (apart > r) {
+    // Two lines that touch both circles, from the small ring to the lens.
+    const turn = Math.atan2(cy - sy, cx - sx);
+    const lean = Math.acos(Math.max(-1, Math.min(1, (sr - r) / apart)));
+    ctx.beginPath();
+    for (const side of [lean, -lean]) {
+      ctx.moveTo(sx + Math.cos(turn + side) * sr, sy + Math.sin(turn + side) * sr);
+      ctx.lineTo(cx + Math.cos(turn + side) * r, cy + Math.sin(turn + side) * r);
+    }
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = line * 2;
+    ctx.stroke();
+    ctx.strokeStyle = a.color;
+    ctx.lineWidth = line * 0.8;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = line * 2;
+    ctx.stroke();
+    ctx.strokeStyle = a.color;
+    ctx.lineWidth = line;
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = image?.edgeColor ?? "#ffffff";
+  ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  ctx.translate(cx, cy);
+  ctx.scale(a.zoom, a.zoom);
+  ctx.translate(-sx, -sy);
+  if (image) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    // Only the part under the lens: a whole large screenshot drawn enlarged would be slow.
+    const x0 = Math.max(0, Math.floor(sx - sr) - 1);
+    const y0 = Math.max(0, Math.floor(sy - sr) - 1);
+    const x1 = Math.min(iw, Math.ceil(sx + sr) + 1);
+    const y1 = Math.min(ih, Math.ceil(sy + sr) + 1);
+    if (x1 > x0 && y1 > y0) ctx.drawImage(image.source, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+  }
+  for (const hidden of redactions) drawRedaction(ctx, hidden, dc);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = line * 3.4;
+  ctx.stroke();
+  ctx.strokeStyle = a.color;
+  ctx.lineWidth = line * 1.7;
+  ctx.stroke();
+}
+
+export function drawAnnotation(ctx: CanvasRenderingContext2D, a: Annotation, dc: DrawContext, redactions: readonly RedactAnn[] = []): void {
   const { iw, ih } = dc;
   const unit = annotationUnit(iw, ih);
   ctx.save();
   switch (a.type) {
     case "blur":
     case "pixelate":
+    case "cover":
+    case "spotlight":
+      break;
+    case "magnifier":
+      drawMagnifier(ctx, a, dc, redactions);
       break;
     case "arrow": {
       const x1 = a.x1 * iw;
@@ -224,18 +335,38 @@ function distToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
 }
 
-/** `p` and `tolerance` are in screenshot pixels. */
-export function hitTest(a: Annotation, p: Point, iw: number, ih: number, tolerance: number): boolean {
+/**
+ * Whether a click at `p` means this mark. `p` and `tolerance` are in screenshot pixels. A shape without a
+ * fill and a spotlight are only hit on their outline, unless `inside` says that their middle counts too.
+ */
+export function hitTest(a: Annotation, p: Point, iw: number, ih: number, tolerance: number, inside = true): boolean {
+  const unit = annotationUnit(iw, ih);
   if (a.type === "arrow") {
-    const unit = annotationUnit(iw, ih);
     return distToSegment(p, { x: a.x1 * iw, y: a.y1 * ih }, { x: a.x2 * iw, y: a.y2 * ih }) <= (a.width * unit) / 2 + tolerance;
   }
   const b = annBounds(a, iw, ih);
-  if (a.type === "step") return Math.hypot(p.x - (b.x + b.w / 2), p.y - (b.y + b.h / 2)) <= b.w / 2 + tolerance;
-  return p.x >= b.x - tolerance && p.x <= b.x + b.w + tolerance && p.y >= b.y - tolerance && p.y <= b.y + b.h + tolerance;
+  if (a.type === "step" || a.type === "magnifier") return Math.hypot(p.x - (b.x + b.w / 2), p.y - (b.y + b.h / 2)) <= b.w / 2 + tolerance;
+  const within = (by: number) => p.x >= b.x - by && p.x <= b.x + b.w + by && p.y >= b.y - by && p.y <= b.y + b.h + by;
+  if (!within(tolerance)) return false;
+  const hollow = a.type === "spotlight" || ((a.type === "rect" || a.type === "ellipse") && !a.fill);
+  if (!hollow || inside) return true;
+  const band = tolerance + (a.type === "spotlight" ? 0 : (a.width * unit) / 2);
+  if (a.type === "ellipse" || (a.type === "spotlight" && a.round)) {
+    const rx = b.w / 2;
+    const ry = b.h / 2;
+    const far = Math.hypot((p.x - b.x - rx) / Math.max(1, rx), (p.y - b.y - ry) / Math.max(1, ry));
+    return Math.abs(far - 1) * Math.min(rx, ry) <= band;
+  }
+  return !within(-band);
 }
 
-export type HandleId = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "p1" | "p2" | "size";
+/** The mark a click means: the topmost one that is really under it, or else the one it is inside of. */
+export function annotationAt(annotations: readonly Annotation[], p: Point, iw: number, ih: number, tolerance: number): Annotation | null {
+  const topFirst = [...annotations].reverse();
+  return topFirst.find((a) => hitTest(a, p, iw, ih, tolerance, false)) ?? topFirst.find((a) => hitTest(a, p, iw, ih, tolerance)) ?? null;
+}
+
+export type HandleId = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "p1" | "p2" | "size" | "source";
 
 export function annHandles(a: Annotation, iw: number, ih: number): { id: HandleId; x: number; y: number }[] {
   if (a.type === "arrow") {
@@ -246,6 +377,13 @@ export function annHandles(a: Annotation, iw: number, ih: number): { id: HandleI
   }
   const b = annBounds(a, iw, ih);
   if (a.type === "text" || a.type === "step") return [{ id: "size", x: b.x + b.w, y: b.y + b.h }];
+  if (a.type === "magnifier") {
+    const reach = (b.w / 2) * Math.SQRT1_2;
+    return [
+      { id: "size", x: b.x + b.w / 2 + reach, y: b.y + b.h / 2 + reach },
+      { id: "source", x: a.sx * iw, y: a.sy * ih },
+    ];
+  }
   const mx = b.x + b.w / 2;
   const my = b.y + b.h / 2;
   return [
@@ -260,8 +398,6 @@ export function annHandles(a: Annotation, iw: number, ih: number): { id: HandleI
   ];
 }
 
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-
 /** Resizes `start` (the annotation as it was when the drag began) towards `p`, a screenshot fraction. */
 export function resizeAnnotation(start: Annotation, handle: HandleId, p: Point, iw: number, ih: number): Annotation {
   if (start.type === "arrow") {
@@ -271,6 +407,11 @@ export function resizeAnnotation(start: Annotation, handle: HandleId, p: Point, 
     const b = annBounds(start, iw, ih);
     const ratio = Math.hypot(p.x * iw - b.x, p.y * ih - b.y) / Math.max(1, Math.hypot(b.w, b.h));
     return { ...start, size: clamp(Math.round(start.size * ratio), 10, 240) };
+  }
+  if (start.type === "magnifier") {
+    if (handle === "source") return { ...start, sx: clamp(p.x, 0, 1), sy: clamp(p.y, 0, 1) };
+    const far = Math.hypot((p.x - start.x) * iw, (p.y - start.y) * ih);
+    return { ...start, size: clamp(Math.round((far * 2) / annotationUnit(iw, ih)), 60, 800) };
   }
   if (start.type === "step") {
     const unit = annotationUnit(iw, ih);
@@ -297,6 +438,7 @@ export function moveAnnotation(start: Annotation, dx: number, dy: number): Annot
 export function nudgeSize(a: Annotation, dw: number, dh: number): Annotation {
   if (a.type === "arrow") return { ...a, x2: a.x2 + dw, y2: a.y2 + dh };
   if (a.type === "text" || a.type === "step") return { ...a, size: clamp(a.size + Math.sign(dw || dh) * 2, 10, 240) };
+  if (a.type === "magnifier") return { ...a, size: clamp(a.size + Math.sign(dw || dh) * 10, 60, 800) };
   return { ...a, w: Math.max(0.005, a.w + dw), h: Math.max(0.005, a.h + dh) };
 }
 
@@ -315,11 +457,18 @@ export function defaultAnnotationAt(type: AnnotationType, x: number, y: number, 
     return { ...a, x1: x - len / iw, y1: y + len / ih, x2: x, y2: y };
   }
   if (a.type === "text" || a.type === "step") return a;
+  if (a.type === "magnifier") {
+    // The lens hangs next to the spot it enlarges, on the side with more room.
+    const reach = (a.size * unit) / 2 / a.zoom + (a.size * unit) / 2 + 30 * unit;
+    const lx = x + ((x < 0.5 ? 1 : -1) * reach * 0.8) / iw;
+    const ly = y + ((y < 0.5 ? 1 : -1) * reach * 0.6) / ih;
+    return { ...a, x: clamp(lx, 0, 1), y: clamp(ly, 0, 1) };
+  }
   const bw = (a.type === "rect" || a.type === "ellipse" ? 0.26 : 0.3) * iw;
   const bh =
     a.type === "highlight"
       ? Math.max(0.045 * ih, 30 * unit)
-      : a.type === "rect" || a.type === "ellipse"
+      : a.type === "rect" || a.type === "ellipse" || a.type === "spotlight"
         ? Math.min(bw * 0.55, ih * 0.5)
         : Math.max(0.06 * ih, 40 * unit);
   return { ...a, x: x - bw / iw / 2, y: y - bh / ih / 2, w: bw / iw, h: bh / ih };

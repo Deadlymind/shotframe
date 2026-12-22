@@ -18,11 +18,13 @@ export type Background = {
   imageDim: number;
 };
 
-export type FrameKind = "none" | "browser" | "window" | "phone" | "tablet" | "laptop";
+export type FrameKind = "none" | "moulding" | "browser" | "window" | "phone" | "tablet" | "laptop";
 
 export type Frame = {
   kind: FrameKind;
   theme: "light" | "dark";
+  /** What the picture frame is painted with. */
+  paint: string;
   /** Text in the browser frame's address bar. */
   url: string;
   /** Text in the desktop window's title bar. */
@@ -33,7 +35,7 @@ export type Frame = {
 export type LayoutSettings = {
   /** Space around the screenshot, as a percentage of the canvas's shorter side. */
   padding: number;
-  /** Space between the screenshot and its frame, in canvas units. */
+  /** Space between the screenshot and its frame, in canvas units. In a picture frame this is the mat. */
   inset: number;
   /** "auto" samples the edge colour of the screenshot. */
   insetColor: string;
@@ -72,7 +74,7 @@ export type CanvasSettings = {
   height: number;
 };
 
-export type FontId = "sans" | "serif" | "mono" | "rounded";
+export type FontId = "wide" | "sans" | "serif" | "mono" | "rounded";
 
 export type Caption = {
   enabled: boolean;
@@ -107,13 +109,18 @@ type AnnBase = { id: string; color: string };
 export type ArrowAnn = AnnBase & { type: "arrow"; x1: number; y1: number; x2: number; y2: number; width: number };
 export type ShapeAnn = AnnBase & { type: "rect" | "ellipse"; x: number; y: number; w: number; h: number; width: number; fill: boolean };
 export type HighlightAnn = AnnBase & { type: "highlight"; x: number; y: number; w: number; h: number };
-export type RedactAnn = AnnBase & { type: "blur" | "pixelate"; x: number; y: number; w: number; h: number; strength: number };
+/** "cover" paints the area in one solid colour; the other two are computed from the pixels they hide. */
+export type RedactAnn = AnnBase & { type: "blur" | "pixelate" | "cover"; x: number; y: number; w: number; h: number; strength: number };
+/** Dims everything outside the area. `strength` is how much, in percent. */
+export type SpotlightAnn = AnnBase & { type: "spotlight"; x: number; y: number; w: number; h: number; strength: number; round: boolean };
+/** A lens at x, y that shows what is at sx, sy, enlarged. `size` is its diameter. */
+export type MagnifierAnn = AnnBase & { type: "magnifier"; x: number; y: number; sx: number; sy: number; size: number; zoom: number };
 export type TextAnn = AnnBase & { type: "text"; x: number; y: number; text: string; autoText?: boolean; size: number; bg: boolean };
 export type StepAnn = AnnBase & { type: "step"; x: number; y: number; n: number; size: number };
 
-export type Annotation = ArrowAnn | ShapeAnn | HighlightAnn | RedactAnn | TextAnn | StepAnn;
+export type Annotation = ArrowAnn | ShapeAnn | HighlightAnn | RedactAnn | SpotlightAnn | MagnifierAnn | TextAnn | StepAnn;
 export type AnnotationType = Annotation["type"];
-export type BoxAnn = ShapeAnn | HighlightAnn | RedactAnn;
+export type BoxAnn = ShapeAnn | HighlightAnn | RedactAnn | SpotlightAnn;
 export type Tool = "select" | AnnotationType;
 
 export type Doc = {
@@ -128,6 +135,9 @@ export type Doc = {
   annotations: Annotation[];
 };
 
+/** Everything but the marks: what several screenshots on the bench have in common. */
+export type Look = Omit<Doc, "annotations">;
+
 /** The part of a document that a style preset stores. */
 export type Style = Pick<Doc, "canvas" | "background" | "frame" | "layout" | "shadow" | "border" | "watermark"> & {
   caption: Omit<Caption, "title" | "subtitle" | "enabled" | "autoTitle">;
@@ -135,14 +145,36 @@ export type Style = Pick<Doc, "canvas" | "background" | "frame" | "layout" | "sh
 
 export type StylePreset = { id: string; name: string; builtIn?: boolean; style: Style };
 
+export type SampleId = "dashboard" | "mobile" | "code";
+export type ShotLabel = "Pasted screenshot" | "Screenshot";
+
+/** One screenshot on the bench. The picture stays as it came in; the crop and the marks are kept next to it. */
+export type Shot = {
+  id: string;
+  name: string;
+  /** Only names given by the app have a translation. */
+  label?: ShotLabel;
+  source: { kind: "sample"; id: SampleId } | { kind: "file"; blob: Blob };
+  /** The part that is used, as fractions of the whole picture. */
+  crop: Rect | null;
+  annotations: Annotation[];
+};
+
+/** What the editor works on, what the draft keeps and what a project file holds. */
+export type Project = {
+  look: Look;
+  backdrop: { blob: Blob; name: string } | null;
+  shots: Shot[];
+  /** The id of the screenshot on the wall. */
+  current: string;
+};
+
 /** A decoded picture, held as a canvas so it can be drawn and sampled synchronously. */
 export type ShotImage = {
   source: HTMLCanvasElement;
   width: number;
   height: number;
   name: string;
-  /** Only app-assigned fallback names have a translation key. */
-  generatedLabel?: "Pasted screenshot" | "Screenshot";
   /** Average colour of the outer edge, used for the automatic inset colour. */
   edgeColor: string;
   /** Changes whenever the pixels change; used as a cache key. */

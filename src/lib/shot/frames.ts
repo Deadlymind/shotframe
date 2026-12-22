@@ -1,24 +1,30 @@
-import { rgba } from "./color";
+import { luminance, mix, rgba } from "./color";
 import { fontStack } from "./defaults";
 import { graphemes, textDirection } from "./text";
 import type { Doc, FrameKind, Rect } from "./types";
 
 /**
- * Frames are drawn here from plain shapes. They are deliberately generic: no vendor artwork,
- * logos or exact window chrome, only the idea of "a browser", "a window" or "a phone".
+ * Frames are drawn here from plain shapes: a picture frame with mitred corners, and a few deliberately
+ * generic windows and devices. No vendor artwork, logos or exact window chrome, only the idea of "a
+ * browser", "a window" or "a phone".
  */
 
 export type FrameInsets = { l: number; t: number; r: number; b: number };
 
-export const frameOptions: { id: FrameKind; label: string; themed: boolean; defaultRadius: number }[] = [
-  { id: "none", label: "None", themed: false, defaultRadius: 16 },
-  { id: "browser", label: "Browser", themed: true, defaultRadius: 14 },
-  { id: "window", label: "Window", themed: true, defaultRadius: 12 },
-  { id: "phone", label: "Phone", themed: true, defaultRadius: 44 },
-  { id: "tablet", label: "Tablet", themed: true, defaultRadius: 22 },
-  { id: "laptop", label: "Laptop", themed: true, defaultRadius: 8 },
+export const frameOptions: { id: FrameKind; label: string; themed: boolean }[] = [
+  { id: "moulding", label: "Picture frame", themed: false },
+  { id: "browser", label: "Browser", themed: true },
+  { id: "window", label: "Window", themed: true },
+  { id: "phone", label: "Phone", themed: true },
+  { id: "tablet", label: "Tablet", themed: true },
+  { id: "laptop", label: "Laptop", themed: true },
+  { id: "none", label: "None", themed: false },
 ];
 
+/** Paints for the picture frame: white and black lacquer, oak, walnut, brass, periwinkle, tangerine, bottle green. */
+export const framePaints = ["#ffffff", "#1b1c2e", "#c99a5f", "#5e3b28", "#c8a24a", "#8e9bff", "#ff7a3d", "#24513f"];
+
+const MOULDING = 38;
 const BROWSER_BAR = 46;
 const WINDOW_BAR = 38;
 const PHONE_BEZEL = 13;
@@ -35,6 +41,8 @@ export function frameInsets(kind: FrameKind, contentW: number, u: number): Frame
   switch (kind) {
     case "none":
       return { l: 0, t: 0, r: 0, b: 0 };
+    case "moulding":
+      return { l: MOULDING * u, t: MOULDING * u, r: MOULDING * u, b: MOULDING * u };
     case "browser":
       return { l: 0, t: BROWSER_BAR * u, r: 0, b: 0 };
     case "window":
@@ -110,6 +118,10 @@ const palettes: Record<"light" | "dark", Palette> = {
 /** The outer silhouette of the part of the card that carries the border. */
 function outlinePath(ctx: CanvasRenderingContext2D, kind: FrameKind, g: CardGeometry, R: number, shrink: number): void {
   const { cardW, cardH, u } = g;
+  if (kind === "moulding") {
+    ctx.rect(shrink, shrink, cardW - 2 * shrink, cardH - 2 * shrink);
+    return;
+  }
   if (kind === "laptop") {
     const over = g.content.x - LAPTOP_BEZEL * u;
     const lidH = cardH - LAPTOP_BASE * u;
@@ -119,6 +131,91 @@ function outlinePath(ctx: CanvasRenderingContext2D, kind: FrameKind, g: CardGeom
   }
   const outer = kind === "phone" ? R + PHONE_BEZEL * u : kind === "tablet" ? R + TABLET_BEZEL * u * 0.8 : R;
   roundRectPath(ctx, shrink, shrink, cardW - 2 * shrink, cardH - 2 * shrink, Math.max(0, outer - shrink));
+}
+
+type Sides = [top: string, right: string, bottom: string, left: string];
+
+/** Four strips that meet in mitred corners, like the sides of a wooden frame. */
+function mitredRing(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, thick: number, sides: Sides): void {
+  const corners: [number, number, number, number][] = [
+    [x, y, x + thick, y + thick],
+    [x + w, y, x + w - thick, y + thick],
+    [x + w, y + h, x + w - thick, y + h - thick],
+    [x, y + h, x + thick, y + h - thick],
+  ];
+  sides.forEach((fill, i) => {
+    const [ax, ay, aix, aiy] = corners[i];
+    const [bx, by, bix, biy] = corners[(i + 1) % 4];
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(bix, biy);
+    ctx.lineTo(aix, aiy);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    // A hairline of the same colour closes the seam that smoothing leaves between two strips.
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = Math.max(0.5, thick * 0.02);
+    ctx.stroke();
+  });
+}
+
+/**
+ * The profile of the moulding from outside to inside: how far across it a strip runs, and how much
+ * light its four sides catch (above 0 lighter, below 0 darker). The light comes from the top left.
+ */
+const profile: { to: number; light: [number, number, number, number] }[] = [
+  { to: 0.14, light: [0.22, -0.16, -0.24, 0.1] },
+  { to: 0.7, light: [0, -0.07, -0.12, -0.03] },
+  { to: 0.86, light: [-0.16, -0.02, 0.12, -0.12] },
+  { to: 1, light: [-0.05, -0.11, -0.03, -0.07] },
+];
+
+function drawMoulding(ctx: CanvasRenderingContext2D, cardW: number, cardH: number, u: number, paint: string): void {
+  const dark = luminance(paint) < 0.08;
+  // Shadows on white lacquer are blue rather than grey, and black lacquer needs stronger highlights to show its shape.
+  const lit = (light: number) => (light >= 0 ? mix(paint, "#ffffff", light * (dark ? 1.5 : 1)) : mix(paint, dark ? "#000000" : "#171a4a", -light * (dark ? 2.4 : 1)));
+  const width = MOULDING * u;
+  let from = 0;
+  for (const { to, light } of profile) {
+    const at = from * width;
+    mitredRing(ctx, at, at, cardW - 2 * at, cardH - 2 * at, (to - from) * width, light.map(lit) as Sides);
+    from = to;
+  }
+  // The joints themselves: one fine line across each corner.
+  ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.14)" : "rgba(20, 21, 58, 0.2)";
+  ctx.lineWidth = 0.9 * u;
+  ctx.beginPath();
+  for (const [x, y, dx, dy] of [
+    [0, 0, 1, 1],
+    [cardW, 0, -1, 1],
+    [cardW, cardH, -1, -1],
+    [0, cardH, 1, -1],
+  ]) {
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dx * width, y + dy * width);
+  }
+  ctx.stroke();
+}
+
+/** What the moulding throws on the mat, and the white edge of the mat where it was cut around the picture. */
+function drawMat(ctx: CanvasRenderingContext2D, content: Rect, image: Rect, inset: number, u: number): void {
+  if (inset > 5 * u) {
+    const cut = 2.4 * u;
+    mitredRing(ctx, image.x - cut, image.y - cut, image.w + 2 * cut, image.h + 2 * cut, cut, ["#b9bcdc", "#ececfb", "#ffffff", "#c9cbe6"]);
+  }
+  const reach = 13 * u;
+  const top = ctx.createLinearGradient(0, content.y, 0, content.y + reach);
+  top.addColorStop(0, "rgba(20, 21, 58, 0.34)");
+  top.addColorStop(1, "rgba(20, 21, 58, 0)");
+  ctx.fillStyle = top;
+  ctx.fillRect(content.x, content.y, content.w, reach);
+  const left = ctx.createLinearGradient(content.x, 0, content.x + reach, 0);
+  left.addColorStop(0, "rgba(20, 21, 58, 0.24)");
+  left.addColorStop(1, "rgba(20, 21, 58, 0)");
+  ctx.fillStyle = left;
+  ctx.fillRect(content.x, content.y, reach, content.h);
 }
 
 /**
@@ -161,6 +258,25 @@ export function drawFrame(
   switch (kind) {
     case "none": {
       paintContent(R, inset > 0 ? insetColor : null);
+      break;
+    }
+    case "moulding": {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(content.x, content.y, content.w, content.h);
+      ctx.clip();
+      ctx.fillStyle = insetColor;
+      ctx.fillRect(content.x, content.y, content.w, content.h);
+      ctx.save();
+      ctx.beginPath();
+      roundRectPath(ctx, image.x, image.y, image.w, image.h, R);
+      ctx.clip();
+      drawContent();
+      ctx.restore();
+      if (R === 0) drawMat(ctx, content, image, inset, u);
+      else drawMat(ctx, content, image, 0, u);
+      ctx.restore();
+      drawMoulding(ctx, cardW, cardH, u, doc.frame.paint);
       break;
     }
     case "browser":

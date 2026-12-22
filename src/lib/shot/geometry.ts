@@ -1,4 +1,4 @@
-import { CANVAS_MAX, CANVAS_MIN, fontStack } from "./defaults";
+import { CANVAS_MAX, CANVAS_MIN, fontStack, titleFace } from "./defaults";
 import { frameInsets, type FrameInsets } from "./frames";
 import { graphemes } from "./text";
 import type { Doc, Point, Rect } from "./types";
@@ -116,7 +116,7 @@ function measureCaption(doc: Doc, W: number, u: number, pad: number): CaptionBlo
   let y = 0;
   if (c.title.trim()) {
     const size = c.size * u;
-    const font = `700 ${size.toFixed(2)}px ${stack}`;
+    const font = `${titleFace(c.font)} ${size.toFixed(2)}px ${stack}`;
     if (ctx) ctx.font = font;
     for (const text of wrapText(ctx, c.title, maxWidth)) {
       lines.push({ text, font, size, y: y + size * 0.86 });

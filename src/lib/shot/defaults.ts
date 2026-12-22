@@ -1,4 +1,4 @@
-import type { Annotation, AnnotationType, Doc, FontId, ShadowPresetId, Style } from "./types";
+import type { Annotation, AnnotationType, Doc, FontId, FrameKind, LayoutSettings, Look, ShadowPresetId, Style } from "./types";
 
 export type CanvasPreset = { id: string; label: string; width: number; height: number; group: "ratio" | "social" };
 
@@ -52,36 +52,45 @@ export const shadowPresets: { id: ShadowPresetId; label: string; layers: ShadowL
   { id: "hard", label: "Hard", layers: [{ blur: 0, x: 16, y: 16, opacity: 88 }] },
 ];
 
-export const fonts: { id: FontId; label: string; stack: string }[] = [
+/** `face` is the weight and width that go in front of the size of a title. */
+export const fonts: { id: FontId; label: string; stack: string; face?: string }[] = [
+  { id: "wide", label: "Wide", stack: '"Mona Sans", "Arial Black", ui-sans-serif, system-ui, sans-serif', face: "800 expanded" },
   { id: "sans", label: "Sans", stack: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
   { id: "rounded", label: "Rounded", stack: 'ui-rounded, "SF Pro Rounded", "Nunito", "Varela Round", "Segoe UI", system-ui, sans-serif' },
   { id: "serif", label: "Serif", stack: 'ui-serif, Georgia, Cambria, "Times New Roman", Times, serif' },
   { id: "mono", label: "Mono", stack: 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace' },
 ];
 
+const fontOf = (id: FontId) => fonts.find((f) => f.id === id) ?? fonts[1];
+
 export function fontStack(id: FontId): string {
-  return '"Loadout Script", ' + (fonts.find((f) => f.id === id) ?? fonts[0]).stack;
+  return '"Loadout Script", ' + fontOf(id).stack;
 }
 
-export const annotationColors = ["#ef4444", "#f97316", "#facc15", "#22c55e", "#0ea5e9", "#6366f1", "#d946ef", "#111827", "#ffffff"];
+export function titleFace(id: FontId): string {
+  return fontOf(id).face ?? "700";
+}
 
+export const annotationColors = ["#e8344a", "#ff7a3d", "#ffc93c", "#1f9d63", "#1c86f2", "#5b61e8", "#c63fd0", "#14153a", "#ffffff"];
+
+/** The gallery wall: flat periwinkle, a white moulding and a mat. */
 export const defaultStyle: Style = {
   canvas: { mode: "preset", presetId: "16:9", width: 1920, height: 1080 },
   background: {
-    kind: "gradient",
-    color: "#e9d5ff",
+    kind: "solid",
+    color: "#8e9bff",
     gradient: { stops: ["#f0abfc", "#a78bfa", "#60a5fa"], angle: 135 },
     meshId: "aurora",
-    pattern: { id: "dots", bg: "#faf5ff", fg: "#c4b5fd", scale: 100 },
+    pattern: { id: "dots", bg: "#e6e7fb", fg: "#8e9bff", scale: 100 },
     imageBlur: 12,
     imageDim: 0,
   },
-  frame: { kind: "none", theme: "light", url: "example.com", title: "Untitled" },
+  frame: { kind: "moulding", theme: "light", paint: "#ffffff", url: "example.com", title: "Untitled" },
   layout: {
-    padding: 9,
-    inset: 0,
-    insetColor: "auto",
-    radius: 16,
+    padding: 8,
+    inset: 34,
+    insetColor: "#f4f4ff",
+    radius: 0,
     scale: 100,
     x: 0,
     y: 0,
@@ -90,24 +99,46 @@ export const defaultStyle: Style = {
     tiltY: 0,
     perspective: 45,
   },
-  shadow: { preset: "medium", color: "#0f172a", opacity: 35, blur: 50, x: 0, y: 24 },
+  shadow: { preset: "medium", color: "#14153a", opacity: 35, blur: 50, x: 0, y: 24 },
   border: { width: 0, color: "#ffffff", opacity: 60 },
-  caption: { position: "top", size: 52, color: "#ffffff", align: "center", font: "sans" },
-  watermark: { enabled: false, text: "Made with ShotFrame", position: "br", size: 16, opacity: 70, color: "#ffffff" },
+  caption: { position: "top", size: 52, color: "#14153a", align: "center", font: "wide" },
+  watermark: { enabled: false, text: "Made with ShotFrame", position: "br", size: 16, opacity: 70, color: "#14153a" },
 };
 
-export function defaultDoc(): Doc {
+export function defaultLook(): Look {
   const s = structuredClone(defaultStyle);
   return {
     ...s,
     frame: { ...s.frame, autoTitle: true },
     watermark: { ...s.watermark, autoText: true },
     caption: { ...s.caption, enabled: false, title: "Your headline goes here", autoTitle: true, subtitle: "" },
-    annotations: [],
   };
 }
 
-export function styleOf(doc: Doc): Style {
+export function defaultDoc(): Doc {
+  return { ...defaultLook(), annotations: [] };
+}
+
+/** Corner radius and mat a frame starts with. */
+export const frameStart: Record<FrameKind, Pick<LayoutSettings, "radius" | "inset">> = {
+  none: { radius: 16, inset: 0 },
+  moulding: { radius: 0, inset: 34 },
+  browser: { radius: 14, inset: 0 },
+  window: { radius: 12, inset: 0 },
+  phone: { radius: 44, inset: 0 },
+  tablet: { radius: 22, inset: 0 },
+  laptop: { radius: 8, inset: 0 },
+};
+
+/** Puts another frame on. The mat belongs to the picture frame: it comes and goes with it. */
+export function withFrame<T extends Look>(look: T, kind: FrameKind): T {
+  if (look.frame.kind === kind) return look;
+  const start = frameStart[kind];
+  const inset = kind === "moulding" ? look.layout.inset || start.inset : look.frame.kind === "moulding" ? 0 : look.layout.inset;
+  return { ...look, frame: { ...look.frame, kind }, layout: { ...look.layout, radius: start.radius, inset } };
+}
+
+export function styleOf(doc: Look): Style {
   // A user preset is a snapshot. Store the visible strings, never editor-only flags.
   const { position, size, color, align, font } = doc.caption;
   const frame = { ...doc.frame };
@@ -127,7 +158,7 @@ export function styleOf(doc: Doc): Style {
 }
 
 /** Applies a style to a document, keeping its annotations, caption text and frame text. */
-export function applyStyle(doc: Doc, style: Style, builtIn = style === defaultStyle): Doc {
+export function applyStyle<T extends Look>(doc: T, style: Style, builtIn = style === defaultStyle): T {
   const s = structuredClone(style);
   const usePresetTitle = doc.frame.autoTitle && !builtIn;
   const usePresetWatermark = !doc.watermark.enabled && s.watermark.enabled;
@@ -172,6 +203,9 @@ export const toolLabels: Record<AnnotationType, string> = {
   highlight: "Highlighter",
   blur: "Blur",
   pixelate: "Pixelate",
+  cover: "Cover",
+  spotlight: "Spotlight",
+  magnifier: "Magnifier",
 };
 
 /** A new annotation of the given type, anchored at a point (fractions of the screenshot). */
@@ -184,11 +218,17 @@ export function createAnnotation(type: AnnotationType, x: number, y: number, col
     case "ellipse":
       return { id, type, color, x, y, w: 0, h: 0, width: 5, fill: false };
     case "highlight":
-      return { id, type, color: "#facc15", x, y, w: 0, h: 0 };
+      return { id, type, color: "#ffd84d", x, y, w: 0, h: 0 };
     case "blur":
       return { id, type, color, x, y, w: 0, h: 0, strength: 14 };
     case "pixelate":
       return { id, type, color, x, y, w: 0, h: 0, strength: 14 };
+    case "cover":
+      return { id, type, color: "#14153a", x, y, w: 0, h: 0, strength: 14 };
+    case "spotlight":
+      return { id, type, color, x, y, w: 0, h: 0, strength: 60, round: false };
+    case "magnifier":
+      return { id, type, color, x, y, sx: x, sy: y, size: 220, zoom: 2.5 };
     case "text":
       return { id, type, color, x, y, text: "Label", autoText: true, size: 30, bg: true };
     case "step": {

@@ -1,4 +1,4 @@
-import { drawAnnotation, drawRedaction, type DrawContext } from "./annotations";
+import { drawAnnotation, drawRedaction, drawSpotlights, isRedaction, type DrawContext } from "./annotations";
 import { drawBackground } from "./backgrounds";
 import { RegionCache } from "./blur";
 import { luminance, rgba } from "./color";
@@ -12,9 +12,9 @@ import type { Assets, Doc } from "./types";
  * One renderer draws both the on-screen preview and the exported file; only the scale differs.
  * That is what keeps exported pixels identical to what the preview shows.
  *
- * Order: background, then the "card" (frame, screenshot, redactions, annotations) which is drawn
- * flat on its own canvas and then placed with rotation and perspective, then its shadow, then
- * caption and watermark.
+ * Order: background, then the "card" (frame, screenshot, redactions, spotlights, other annotations)
+ * which is drawn flat on its own canvas and then placed with rotation and perspective, then its
+ * shadow, then caption and watermark.
  */
 
 export type RenderCache = {
@@ -32,6 +32,12 @@ function sized(existing: HTMLCanvasElement | null, w: number, h: number): HTMLCa
   if (c.width !== w) c.width = w;
   if (c.height !== h) c.height = h;
   return c;
+}
+
+/** Gives the pixels of a canvas back at once. */
+export function release(canvas: HTMLCanvasElement): void {
+  canvas.width = 0;
+  canvas.height = 0;
 }
 
 const CARD_MARGIN = 2;
@@ -73,8 +79,10 @@ function renderCard(card: HTMLCanvasElement, doc: Doc, assets: Assets, layout: L
     ctx.imageSmoothingQuality = "high";
     if (img) ctx.drawImage(img.source, 0, 0, layout.imageW, layout.imageH);
     else drawPlaceholder(ctx, layout.imageW, layout.imageH);
-    for (const a of doc.annotations) drawRedaction(ctx, a, dc);
-    for (const a of doc.annotations) drawAnnotation(ctx, a, dc);
+    const hidden = doc.annotations.filter(isRedaction);
+    for (const a of hidden) drawRedaction(ctx, a, dc);
+    drawSpotlights(ctx, doc.annotations, dc);
+    for (const a of doc.annotations) drawAnnotation(ctx, a, dc, hidden);
     ctx.restore();
   });
 }
@@ -270,5 +278,10 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
     ctx.fillText(wm.text, x, y, Math.max(1, W - margin * 2));
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!cache) {
+    // Two canvases the size of the export would otherwise wait for the garbage collector, one pair per picture of a batch.
+    release(card);
+    release(placed);
+  }
   return layout;
 }

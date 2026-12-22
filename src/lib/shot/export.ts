@@ -1,6 +1,6 @@
 import { MAX_EXPORT_PIXELS } from "./defaults";
 import { computeLayout } from "./geometry";
-import { renderScene } from "./render";
+import { release, renderScene } from "./render";
 import type { Assets, Doc } from "./types";
 
 export type ExportFormat = "png" | "jpeg" | "webp";
@@ -47,45 +47,6 @@ export async function exportImage(doc: Doc, assets: Assets, options: ExportOptio
   }
   if (!blob) throw new Error("The browser could not encode the image.");
   const result = { blob, width: canvas.width, height: canvas.height, format };
-  canvas.width = 1;
-  canvas.height = 1;
+  release(canvas);
   return result;
-}
-
-export function exportFileName(base: string, result: { width: number; height: number; format: ExportFormat }): string {
-  const safe = base.replace(/[^a-z0-9-_]+/gi, "-").replace(/^-+|-+$/g, "").toLowerCase() || "screenshot";
-  return `${safe}-shotframe-${result.width}x${result.height}.${formatInfo[result.format].ext}`;
-}
-
-export function downloadBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
-
-export function canCopyImages(): boolean {
-  return typeof navigator !== "undefined" && !!navigator.clipboard && typeof ClipboardItem !== "undefined" && typeof navigator.clipboard.write === "function";
-}
-
-/** Copies a PNG to the clipboard. The clipboard only accepts PNG, so that is what is written. */
-export async function copyImage(doc: Doc, assets: Assets, scale: number): Promise<ExportResult> {
-  if (!canCopyImages()) throw new Error("This browser cannot copy images to the clipboard. Use Download instead.");
-  const pending = exportImage(doc, assets, { format: "png", scale, quality: 1 });
-  // Passing a promise keeps the write inside the click's user activation in every browser.
-  try {
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": pending.then((r) => r.blob) })]);
-  } catch (error) {
-    // Surface an export problem as it is; anything else is the browser refusing the clipboard.
-    await pending;
-    if (error instanceof DOMException && error.name === "NotAllowedError") {
-      throw new Error("The browser blocked clipboard access. Allow it for this site, or use Download instead.");
-    }
-    throw new Error("The image could not be copied to the clipboard. Use Download instead.");
-  }
-  return pending;
 }
