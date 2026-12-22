@@ -1,39 +1,24 @@
-import { luminance, mix, rgba } from "./color";
+import { rgba } from "./color";
 import { fontStack } from "./defaults";
 import { graphemes, textDirection } from "./text";
 import type { Doc, FrameKind, Rect } from "./types";
 
 /**
- * Frames are drawn here from plain shapes: a picture frame with mitred corners, and a few deliberately
- * generic windows and devices. No vendor artwork, logos or exact window chrome, only the idea of "a
- * browser", "a window" or "a phone".
+ * Frames are drawn here from plain shapes. They are deliberately generic: no vendor artwork,
+ * logos or exact window chrome, only the idea of "a browser", "a window" or "a phone".
  */
 
 export type FrameInsets = { l: number; t: number; r: number; b: number };
 
-export const frameOptions: { id: FrameKind; label: string; themed: boolean }[] = [
-  { id: "moulding", label: "Picture frame", themed: false },
-  { id: "browser", label: "Browser", themed: true },
-  { id: "window", label: "Window", themed: true },
-  { id: "phone", label: "Phone", themed: true },
-  { id: "tablet", label: "Tablet", themed: true },
-  { id: "laptop", label: "Laptop", themed: true },
-  { id: "none", label: "None", themed: false },
+export const frameOptions: { id: FrameKind; label: string; themed: boolean; defaultRadius: number }[] = [
+  { id: "none", label: "None", themed: false, defaultRadius: 16 },
+  { id: "browser", label: "Browser", themed: true, defaultRadius: 14 },
+  { id: "window", label: "Window", themed: true, defaultRadius: 12 },
+  { id: "phone", label: "Phone", themed: true, defaultRadius: 44 },
+  { id: "tablet", label: "Tablet", themed: true, defaultRadius: 22 },
+  { id: "laptop", label: "Laptop", themed: true, defaultRadius: 8 },
 ];
 
-/** What a picture frame can be painted with, besides any other colour. */
-export const framePaints: { name: string; color: string }[] = [
-  { name: "White", color: "#ffffff" },
-  { name: "Black", color: "#1b1c2e" },
-  { name: "Oak", color: "#c99a5f" },
-  { name: "Walnut", color: "#5e3b28" },
-  { name: "Brass", color: "#c8a24a" },
-  { name: "Periwinkle", color: "#8e9bff" },
-  { name: "Tangerine", color: "#ff7a3d" },
-  { name: "Bottle green", color: "#24513f" },
-];
-
-const MOULDING = 38;
 const BROWSER_BAR = 46;
 const WINDOW_BAR = 38;
 const PHONE_BEZEL = 13;
@@ -50,8 +35,6 @@ export function frameInsets(kind: FrameKind, contentW: number, u: number): Frame
   switch (kind) {
     case "none":
       return { l: 0, t: 0, r: 0, b: 0 };
-    case "moulding":
-      return { l: MOULDING * u, t: MOULDING * u, r: MOULDING * u, b: MOULDING * u };
     case "browser":
       return { l: 0, t: BROWSER_BAR * u, r: 0, b: 0 };
     case "window":
@@ -95,18 +78,6 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
 
 type CardGeometry = { cardW: number; cardH: number; content: Rect; image: Rect; u: number };
 
-const radiusOf = (doc: Doc, u: number) => Math.max(0, doc.layout.radius) * u;
-
-/** Keeps what follows inside the screenshot, with the corners that the frame leaves it. The context is in card coordinates. */
-export function clipToPicture(ctx: CanvasRenderingContext2D, doc: Doc, { content, image, u }: CardGeometry): void {
-  const { kind } = doc.frame;
-  const R = radiusOf(doc, u);
-  const r = kind === "moulding" ? R : Math.max(0, (kind === "laptop" ? Math.min(R, 12 * u) : R) - (image.x - content.x));
-  ctx.beginPath();
-  roundRectPath(ctx, image.x, image.y, image.w, image.h, kind === "browser" || kind === "window" ? [0, 0, r, r] : r);
-  ctx.clip();
-}
-
 type Palette = { bar: string; line: string; field: string; text: string; dot: string; body: string; device: string; deviceEdge: string; baseTop: string; baseBottom: string };
 
 const palettes: Record<"light" | "dark", Palette> = {
@@ -139,10 +110,6 @@ const palettes: Record<"light" | "dark", Palette> = {
 /** The outer silhouette of the part of the card that carries the border. */
 function outlinePath(ctx: CanvasRenderingContext2D, kind: FrameKind, g: CardGeometry, R: number, shrink: number): void {
   const { cardW, cardH, u } = g;
-  if (kind === "moulding") {
-    ctx.rect(shrink, shrink, cardW - 2 * shrink, cardH - 2 * shrink);
-    return;
-  }
   if (kind === "laptop") {
     const over = g.content.x - LAPTOP_BEZEL * u;
     const lidH = cardH - LAPTOP_BASE * u;
@@ -154,94 +121,9 @@ function outlinePath(ctx: CanvasRenderingContext2D, kind: FrameKind, g: CardGeom
   roundRectPath(ctx, shrink, shrink, cardW - 2 * shrink, cardH - 2 * shrink, Math.max(0, outer - shrink));
 }
 
-type Sides = [top: string, right: string, bottom: string, left: string];
-
-/** Four strips that meet in mitred corners, like the sides of a wooden frame. */
-function mitredRing(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, thick: number, sides: Sides): void {
-  const corners: [number, number, number, number][] = [
-    [x, y, x + thick, y + thick],
-    [x + w, y, x + w - thick, y + thick],
-    [x + w, y + h, x + w - thick, y + h - thick],
-    [x, y + h, x + thick, y + h - thick],
-  ];
-  sides.forEach((fill, i) => {
-    const [ax, ay, aix, aiy] = corners[i];
-    const [bx, by, bix, biy] = corners[(i + 1) % 4];
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
-    ctx.lineTo(bix, biy);
-    ctx.lineTo(aix, aiy);
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-    // A hairline of the same colour closes the seam that smoothing leaves between two strips.
-    ctx.strokeStyle = fill;
-    ctx.lineWidth = Math.max(0.5, thick * 0.02);
-    ctx.stroke();
-  });
-}
-
-/**
- * The profile of the moulding from outside to inside: how far across it a strip runs, and how much
- * light its four sides catch (above 0 lighter, below 0 darker). The light comes from the top left.
- */
-const profile: { to: number; light: [number, number, number, number] }[] = [
-  { to: 0.14, light: [0.22, -0.16, -0.24, 0.1] },
-  { to: 0.7, light: [0, -0.07, -0.12, -0.03] },
-  { to: 0.86, light: [-0.16, -0.02, 0.12, -0.12] },
-  { to: 1, light: [-0.05, -0.11, -0.03, -0.07] },
-];
-
-function drawMoulding(ctx: CanvasRenderingContext2D, cardW: number, cardH: number, u: number, paint: string): void {
-  const dark = luminance(paint) < 0.08;
-  // Shadows on white lacquer are blue rather than grey, and black lacquer needs stronger highlights to show its shape.
-  const lit = (light: number) => (light >= 0 ? mix(paint, "#ffffff", light * (dark ? 1.5 : 1)) : mix(paint, dark ? "#000000" : "#171a4a", -light * (dark ? 2.4 : 1)));
-  const width = MOULDING * u;
-  let from = 0;
-  for (const { to, light } of profile) {
-    const at = from * width;
-    mitredRing(ctx, at, at, cardW - 2 * at, cardH - 2 * at, (to - from) * width, light.map(lit) as Sides);
-    from = to;
-  }
-  // The joints themselves: one fine line across each corner.
-  ctx.strokeStyle = dark ? "rgba(255, 255, 255, 0.14)" : "rgba(20, 21, 58, 0.2)";
-  ctx.lineWidth = 0.9 * u;
-  ctx.beginPath();
-  for (const [x, y, dx, dy] of [
-    [0, 0, 1, 1],
-    [cardW, 0, -1, 1],
-    [cardW, cardH, -1, -1],
-    [0, cardH, 1, -1],
-  ]) {
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + dx * width, y + dy * width);
-  }
-  ctx.stroke();
-}
-
-/** What the moulding throws on the mat, and the white edge of the mat where it was cut around the picture. */
-function drawMat(ctx: CanvasRenderingContext2D, content: Rect, image: Rect, inset: number, u: number): void {
-  if (inset > 5 * u) {
-    const cut = 2.4 * u;
-    mitredRing(ctx, image.x - cut, image.y - cut, image.w + 2 * cut, image.h + 2 * cut, cut, ["#b9bcdc", "#ececfb", "#ffffff", "#c9cbe6"]);
-  }
-  const reach = 13 * u;
-  const top = ctx.createLinearGradient(0, content.y, 0, content.y + reach);
-  top.addColorStop(0, "rgba(20, 21, 58, 0.34)");
-  top.addColorStop(1, "rgba(20, 21, 58, 0)");
-  ctx.fillStyle = top;
-  ctx.fillRect(content.x, content.y, content.w, reach);
-  const left = ctx.createLinearGradient(content.x, 0, content.x + reach, 0);
-  left.addColorStop(0, "rgba(20, 21, 58, 0.24)");
-  left.addColorStop(1, "rgba(20, 21, 58, 0)");
-  ctx.fillStyle = left;
-  ctx.fillRect(content.x, content.y, reach, content.h);
-}
-
 /**
  * Draws the frame and, clipped inside it, the content. The context is in card coordinates.
- * `drawContent` paints the screenshot.
+ * `drawContent` paints the screenshot and its annotations.
  */
 export function drawFrame(
   ctx: CanvasRenderingContext2D,
@@ -253,7 +135,7 @@ export function drawFrame(
   const { cardW, cardH, content, image, u } = g;
   const kind = doc.frame.kind;
   const pal = palettes[doc.frame.theme];
-  const R = radiusOf(doc, u);
+  const R = Math.max(0, doc.layout.radius) * u;
   const inset = image.x - content.x;
   const sans = fontStack("sans");
 
@@ -266,7 +148,12 @@ export function drawFrame(
       ctx.fillStyle = backdrop;
       ctx.fillRect(content.x, content.y, content.w, content.h);
     }
-    if (inset > 0) clipToPicture(ctx, doc, g);
+    if (inset > 0) {
+      const inner = typeof radii === "number" ? Math.max(0, radii - inset) : (radii.map((r) => Math.max(0, r - inset)) as [number, number, number, number]);
+      ctx.beginPath();
+      roundRectPath(ctx, image.x, image.y, image.w, image.h, inner);
+      ctx.clip();
+    }
     drawContent();
     ctx.restore();
   };
@@ -274,23 +161,6 @@ export function drawFrame(
   switch (kind) {
     case "none": {
       paintContent(R, inset > 0 ? insetColor : null);
-      break;
-    }
-    case "moulding": {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(content.x, content.y, content.w, content.h);
-      ctx.clip();
-      ctx.fillStyle = insetColor;
-      ctx.fillRect(content.x, content.y, content.w, content.h);
-      ctx.save();
-      clipToPicture(ctx, doc, g);
-      drawContent();
-      ctx.restore();
-      if (R === 0) drawMat(ctx, content, image, inset, u);
-      else drawMat(ctx, content, image, 0, u);
-      ctx.restore();
-      drawMoulding(ctx, cardW, cardH, u, doc.frame.paint);
       break;
     }
     case "browser":
@@ -465,25 +335,4 @@ export function drawFrame(
     ctx.stroke();
     ctx.restore();
   }
-}
-
-/**
- * One corner of a frame, like the samples on the wall of a framing shop. The context is in canvas units
- * with the origin at that corner of the frame.
- */
-export function drawCorner(ctx: CanvasRenderingContext2D, doc: Doc, insetColor: string, picture: { source: HTMLCanvasElement; width: number; height: number } | null): void {
-  const { inset } = doc.layout;
-  const contentW = 300;
-  const contentH = 220;
-  const insets = frameInsets(doc.frame.kind, contentW, 1);
-  const content = { x: insets.l, y: insets.t, w: contentW, h: contentH };
-  const image = { x: content.x + inset, y: content.y + inset, w: contentW - 2 * inset, h: contentH - 2 * inset };
-  const cardH = contentH + insets.t + insets.b;
-  // A laptop is recognised by its base, everything else by its top.
-  if (doc.frame.kind === "laptop") ctx.translate(0, -cardH);
-  drawFrame(ctx, doc, { cardW: contentW + insets.l + insets.r, cardH, content, image, u: 1 }, insetColor, () => {
-    if (!picture) return;
-    const scale = Math.max(image.w / picture.width, image.h / picture.height);
-    ctx.drawImage(picture.source, image.x, image.y, picture.width * scale, picture.height * scale);
-  });
 }

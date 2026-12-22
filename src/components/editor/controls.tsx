@@ -1,163 +1,190 @@
 "use client";
-import { type ReactNode, useId, useState } from "react";
+
+import { useId, useState, type ReactNode } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Slider } from "@/components/ui/slider";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { normalizeHex } from "@/lib/shot/color";
-import { clamp } from "@/lib/shot/geometry";
+import { cn } from "@/lib/utils";
 
-type NumberProps = { label: string; value: number; min: number; max: number; step?: number; unit?: string; whole?: boolean; onChange: (value: number) => void };
-
-/** A number that can be typed. While somebody types, half a number is allowed; it counts as soon as it is a possible one. */
-export function NumberField({ label, value, min, max, step = 1, unit, whole = false, onChange }: NumberProps) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const read = (text: string) => {
-    const number = Number.parseFloat(text);
-    return whole ? Math.round(number) : number;
-  };
+export function Section({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <span className="number">
-      <input
-        type="number"
-        className="num"
-        inputMode={whole ? "numeric" : "decimal"}
-        aria-label={label}
-        min={min}
-        max={max}
-        step={step}
-        value={typed ?? String(value)}
-        onChange={(event) => {
-          setTyped(event.target.value);
-          const number = read(event.target.value);
-          if (number >= min && number <= max) onChange(number);
-        }}
-        onBlur={() => {
-          const number = read(typed ?? "");
-          if (Number.isFinite(number)) onChange(clamp(number, min, max));
-          setTyped(null);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-        }}
-      />
-      {unit ? <i translate="no">{unit}</i> : null}
-    </span>
-  );
-}
-
-/** A slider that looks like a ruler, with the number beside it. */
-export function Range(props: NumberProps) {
-  const { label, value, min, max, step = 1, onChange } = props;
-  return (
-    <div className="range">
-      <span aria-hidden="true">{label}</span>
-      <NumberField {...props} />
-      <input type="range" aria-label={label} min={min} max={max} step={step} value={clamp(value, min, max)} onChange={(event) => onChange(event.target.valueAsNumber)} />
-    </div>
-  );
-}
-
-/** A colour: the picker of the browser, its value to type or paste, and a few to choose from. */
-export function Colour({ label, value, swatches, onChange }: { label: string; value: string; swatches?: readonly string[]; onChange: (color: string) => void }) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const group = useId();
-  return (
-    <div className="colour">
-      <span aria-hidden="true">{label}</span>
-      <span className="colour-value">
-        <input type="color" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
-        <input
-          type="text"
-          className="num"
-          data-ltr=""
-          aria-label={label}
-          spellCheck={false}
-          maxLength={7}
-          value={typed ?? value}
-          onChange={(event) => {
-            setTyped(event.target.value);
-            const hex = event.target.value.trim().length >= 6 ? normalizeHex(event.target.value) : null;
-            if (hex) onChange(hex);
-          }}
-          onBlur={() => {
-            const hex = normalizeHex(typed ?? "");
-            if (hex) onChange(hex);
-            setTyped(null);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") event.currentTarget.blur();
-          }}
-        />
-      </span>
-      {swatches ? (
-        <span className="swatches" role="group" aria-label={label}>
-          {swatches.map((swatch) => (
-            <label key={swatch} translate="no">
-              <input type="radio" className="unseen" name={group} aria-label={swatch} checked={value.toLowerCase() === swatch} onChange={() => onChange(swatch)} />
-              <span className="pick" style={{ background: swatch }} />
-            </label>
-          ))}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-type Option<T> = { id: T; name: string; icon?: ReactNode };
-
-/** One of a few, side by side. */
-export function Segments<T extends string>({ label, value, options, onChange, bare = false }: { label: string; value: T | null; options: readonly Option<T>[]; onChange: (id: T) => void; /** The name is only for screen readers. */ bare?: boolean }) {
-  const group = useId();
-  return (
-    <fieldset className="field">
-      <legend className={bare ? "unseen" : undefined}>{label}</legend>
-      <div className="segments">
-        {options.map(({ id, name, icon }) => (
-          <label key={id} title={icon ? name : undefined}>
-            <input type="radio" className="unseen" name={group} value={id} aria-label={icon ? name : undefined} checked={value === id} onChange={() => onChange(id)} />
-            <span>{icon ?? name}</span>
-          </label>
-        ))}
+    <section className="space-y-3 border-b px-4 py-4 last:border-b-0">
+      <div className="flex min-h-6 items-center justify-between gap-2">
+        <h3 className="font-sans text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+        {action}
       </div>
-    </fieldset>
+      {children}
+    </section>
   );
 }
 
-export function Check({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+export function SliderField({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  suffix = "",
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  suffix?: string;
+  onChange: (value: number) => void;
+}) {
   return (
-    <label className="check">
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
-      <span>{label}</span>
-    </label>
+    <div className="grid grid-cols-[5.5rem_1fr_3rem] items-center gap-2">
+      <span className="text-[13px] leading-snug text-foreground/80 [overflow-wrap:anywhere]">{label}</span>
+      <Slider aria-label={label} value={[value]} min={min} max={max} step={step} onValueChange={(v) => onChange(v[0])} />
+      <span dir="ltr" className="tabular text-right text-xs text-muted-foreground">
+        {Number.isInteger(step) ? Math.round(value) : value.toFixed(1)}
+        {suffix}
+      </span>
+    </div>
   );
 }
 
-type WordsProps = {
+export function SwitchField({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <Label htmlFor={id} className="text-[13px] font-normal text-foreground/80">
+        {label}
+      </Label>
+      <Switch id={id} dir="ltr" checked={checked} onCheckedChange={onChange} />
+    </div>
+  );
+}
+
+export function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  className,
+}: {
+  value: T;
+  options: { value: T; label: ReactNode; title?: string }[];
+  onChange: (value: T) => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <ToggleGroup
+      type="single"
+      variant="outline"
+      size="sm"
+      spacing={0}
+      value={value}
+      aria-label={label}
+      onValueChange={(v) => {
+        if (v) onChange(v as T);
+      }}
+      className={cn("w-full", className)}
+    >
+      {options.map((o) => (
+        <ToggleGroupItem
+          key={o.value}
+          value={o.value}
+          aria-label={o.title}
+          title={o.title}
+          className="h-auto min-h-7 min-w-0 flex-1 px-1 py-1 text-xs leading-tight whitespace-normal [overflow-wrap:anywhere] data-[state=on]:bg-brand-soft data-[state=on]:text-brand"
+        >
+          {o.label}
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
+  );
+}
+
+/** A colour well, a hex field and optional quick swatches. */
+export function ColorField({
+  label,
+  value,
+  onChange,
+  swatches,
+}: {
   label: string;
   value: string;
-  limit: number;
-  rows?: number;
-  placeholder?: string;
-  /** For addresses and other text that never runs from right to left. */
-  ltr?: boolean;
-  /** Take the keyboard at once, with all words selected. */
-  eager?: boolean;
-  onChange: (value: string) => void;
-};
-
-export function Words({ label, value, limit, rows, placeholder, ltr = false, eager = false, onChange }: WordsProps) {
+  onChange: (hex: string) => void;
+  swatches?: string[];
+}) {
   const id = useId();
-  const shared = {
-    id,
-    dir: ltr ? "ltr" : "auto",
-    value,
-    maxLength: limit,
-    placeholder,
-    autoFocus: eager,
-    onFocus: eager ? (event: { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => event.currentTarget.select() : undefined,
-    onChange: (event: { target: { value: string } }) => onChange(event.target.value),
-  };
+  const [draft, setDraft] = useState<string | null>(null);
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {rows ? <textarea rows={rows} {...shared} /> : <input type="text" spellCheck={ltr ? false : undefined} {...shared} />}
+    <div className="space-y-2">
+      <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+        <Label htmlFor={id} className="text-[13px] leading-snug font-normal text-foreground/80 [overflow-wrap:anywhere]">
+          {label}
+        </Label>
+        <div className="flex items-center gap-2">
+          <input
+            type="color"
+            aria-label={`${label} picker`}
+            value={normalizeHex(value) ?? "#000000"}
+            onChange={(e) => onChange(e.target.value)}
+            className="color-well size-8 shrink-0 cursor-pointer rounded-md border bg-transparent p-0"
+          />
+          <Input
+            id={id}
+            dir="ltr"
+            value={draft ?? value}
+            spellCheck={false}
+            maxLength={7}
+            className="h-8 font-mono text-xs uppercase"
+            onChange={(e) => {
+              setDraft(e.target.value);
+              const hex = normalizeHex(e.target.value);
+              if (hex && e.target.value.replace("#", "").length === 6) onChange(hex);
+            }}
+            onBlur={() => {
+              const hex = draft === null ? null : normalizeHex(draft);
+              if (hex) onChange(hex);
+              setDraft(null);
+            }}
+          />
+        </div>
+      </div>
+      {swatches ? <Swatches label={label} colors={swatches} value={value} onPick={onChange} /> : null}
+    </div>
+  );
+}
+
+export function Swatches({ label, colors, value, onPick }: { label: string; colors: string[]; value: string; onPick: (hex: string) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${label} swatches`}>
+      {colors.map((c) => (
+        <button
+          key={c}
+          type="button"
+          title={c}
+          aria-label={`Use ${c}`}
+          aria-pressed={value.toLowerCase() === c.toLowerCase()}
+          onClick={() => onPick(c)}
+          className={cn(
+            "size-6 rounded-full border border-black/10 outline-offset-2 transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-ring dark:border-white/20",
+            value.toLowerCase() === c.toLowerCase() && "ring-2 ring-brand ring-offset-2 ring-offset-background",
+          )}
+          style={{ backgroundColor: c }}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function FieldRow({ label, htmlFor, children }: { label: string; htmlFor?: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[5.5rem_1fr] items-center gap-2">
+      <Label htmlFor={htmlFor} className="text-[13px] leading-snug font-normal text-foreground/80 [overflow-wrap:anywhere]">
+        {label}
+      </Label>
+      {children}
     </div>
   );
 }

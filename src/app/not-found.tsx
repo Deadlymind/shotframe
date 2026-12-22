@@ -1,36 +1,36 @@
+import { LanguageMenu } from "./language";
 import Link from "next/link";
-import { HungNothing } from "@/components/site/hung";
-import { SiteHeader, SkipLink } from "@/components/site/site-header";
+import { Button } from "@/components/ui/button";
+import { LogoMark } from "@/components/site/logo";
 
 export const metadata = {
   title: { absolute: "Page not found · ShotFrame" },
   robots: { index: false },
 };
-
-/** An empty frame, a little crooked, on an otherwise tidy wall. */
 export default function NotFound() {
   return (
-    <>
-      <SkipLink />
-      <div className="lost on-wall">
-        <SiteHeader />
-        <main id="main">
-          <HungNothing />
-          <div className="lost-words">
-            <h1>Nothing hangs here</h1>
-            <p>This page could not be found. The link may be broken, or the page may have moved.</p>
-            <div className="lost-buttons">
-              <Link className="btn btn-main" href="/editor/">
-                Open the editor
-              </Link>
-              <Link className="btn" href="/">
-                Home
-              </Link>
-            </div>
-          </div>
-        </main>
-        <div className="skirting" aria-hidden="true" />
+    <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-24 text-center">
+      <LogoMark className="size-10" />
+      <div>
+        <p className="text-sm font-medium text-brand">404</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight">
+          This page could not be found
+        </h1>
+        <p className="mt-2 text-muted-foreground">
+          The link may be broken, or the page may have moved.
+        </p>
       </div>
-    </>
+      <div className="flex gap-3">
+        <Button asChild variant="outline">
+          <Link href="/">Home</Link>
+        </Button>
+        <Button asChild>
+          <Link href="/editor/">Open the editor</Link>
+        </Button>
+      </div>
+      <div className="ld-missing">
+        <LanguageMenu />
+      </div>
+    </main>
   );
 }

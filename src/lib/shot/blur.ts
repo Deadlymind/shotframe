@@ -1,8 +1,8 @@
 /**
  * Blur and pixelation done on pixel data, not with CSS or canvas filters, so the result is the
- * same in every browser and is baked into whatever is exported. Both work in the pixels of the
- * picture they are given and return a small canvas that the caller stretches over the region,
- * which makes the result independent of the preview or export resolution.
+ * same in every browser and is baked into whatever is exported. Both work from the original
+ * picture and return a small canvas that the caller stretches over the region, which makes the
+ * result independent of the preview or export resolution.
  */
 
 function clampInt(v: number, lo: number, hi: number): number {

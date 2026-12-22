@@ -1,16 +1,15 @@
 import type { Doc } from "./types";
 
-/**
- * Texts that the visitor has not touched yet are the app's own: they are kept in English and shown in the
- * language of the page, in the preview and in the file alike. `say` translates.
- */
-export function localizedDoc(doc: Doc, say: (text: string) => string): Doc {
+export type CanvasLabels = { lang: string; revision: number; windowTitle: string; headline: string; watermark: string; label: string };
+
+/** Resolve untouched defaults for both the preview and export without mutating undo history. */
+export function localizedDoc(doc: Doc, labels: CanvasLabels): Doc {
   return {
     ...doc,
-    frame: doc.frame.autoTitle ? { ...doc.frame, title: say(doc.frame.title) } : doc.frame,
-    caption: doc.caption.autoTitle ? { ...doc.caption, title: say(doc.caption.title) } : doc.caption,
-    watermark: doc.watermark.autoText ? { ...doc.watermark, text: say(doc.watermark.text) } : doc.watermark,
-    annotations: doc.annotations.map((a) => (a.type === "text" && a.autoText ? { ...a, text: say(a.text) } : a)),
+    frame: doc.frame.autoTitle ? { ...doc.frame, title: labels.windowTitle } : doc.frame,
+    caption: doc.caption.autoTitle ? { ...doc.caption, title: labels.headline } : doc.caption,
+    watermark: doc.watermark.autoText ? { ...doc.watermark, text: labels.watermark } : doc.watermark,
+    annotations: doc.annotations.map((a) => a.type === "text" && a.autoText ? { ...a, text: labels.label } : a),
   };
 }
 

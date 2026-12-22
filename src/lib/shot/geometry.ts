@@ -1,4 +1,4 @@
-import { CANVAS_MAX, CANVAS_MIN, fontStack, MAX_EXPORT_PIXELS, MAX_EXPORT_SIDE, titleFace } from "./defaults";
+import { CANVAS_MAX, CANVAS_MIN, fontStack } from "./defaults";
 import { frameInsets, type FrameInsets } from "./frames";
 import { graphemes } from "./text";
 import type { Doc, Point, Rect } from "./types";
@@ -30,7 +30,7 @@ export function invertMat(m: Mat3): Mat3 {
   ];
 }
 
-export type CaptionLine = { text: string; font: string; size: number; y: number; width: number };
+export type CaptionLine = { text: string; font: string; size: number; y: number };
 
 export type Layout = {
   W: number;
@@ -38,9 +38,7 @@ export type Layout = {
   /** Canvas unit: 1 on a 1920 by 1080 canvas. Frame chrome, shadows and text scale with it. */
   u: number;
   pad: number;
-  /** `box` is the area the text takes up, for its colour. */
-  caption: { lines: CaptionLine[]; x: number; align: CanvasTextAlign; box: Rect } | null;
-  watermark: { font: string; x: number; y: number; align: CanvasTextAlign; most: number; box: Rect } | null;
+  caption: { lines: CaptionLine[]; x: number; align: CanvasTextAlign; color: string } | null;
   stage: Rect;
   cardW: number;
   cardH: number;
@@ -115,14 +113,13 @@ function measureCaption(doc: Doc, W: number, u: number, pad: number): CaptionBlo
   const maxWidth = Math.max(40, W - 2 * Math.max(pad, 48 * u));
   const stack = fontStack(c.font);
   const lines: CaptionLine[] = [];
-  const wide = (text: string) => ctx?.measureText(text).width ?? maxWidth;
   let y = 0;
   if (c.title.trim()) {
     const size = c.size * u;
-    const font = `${titleFace(c.font)} ${size.toFixed(2)}px ${stack}`;
+    const font = `700 ${size.toFixed(2)}px ${stack}`;
     if (ctx) ctx.font = font;
     for (const text of wrapText(ctx, c.title, maxWidth)) {
-      lines.push({ text, font, size, y: y + size * 0.86, width: wide(text) });
+      lines.push({ text, font, size, y: y + size * 0.86 });
       y += size * 1.16;
     }
   }
@@ -132,54 +129,17 @@ function measureCaption(doc: Doc, W: number, u: number, pad: number): CaptionBlo
     if (ctx) ctx.font = font;
     if (lines.length > 0) y += size * 0.35;
     for (const text of wrapText(ctx, c.subtitle, maxWidth)) {
-      lines.push({ text, font, size, y: y + size * 0.9, width: wide(text) });
+      lines.push({ text, font, size, y: y + size * 0.9 });
       y += size * 1.34;
     }
   }
   return { lines, height: y };
 }
 
-/** A small text in a corner, or in the middle of a side. */
-function placeWatermark(doc: Doc, W: number, H: number, u: number): Layout["watermark"] {
-  const { enabled, text, size: units, position } = doc.watermark;
-  if (!enabled || !text.trim()) return null;
-  const size = units * u;
-  const margin = 22 * u;
-  const most = Math.max(1, W - margin * 2);
-  const font = `600 ${size.toFixed(2)}px ${fontStack("sans")}`;
-  const ctx = getMeasureCtx();
-  if (ctx) ctx.font = font;
-  const width = Math.min(most, ctx?.measureText(text).width ?? most);
-  const side = position[1];
-  const align = side === "l" ? "left" : side === "r" ? "right" : "center";
-  const x = side === "l" ? margin : side === "r" ? W - margin : W / 2;
-  const y = position[0] === "t" ? margin + size * 0.8 : H - margin - size * 0.2;
-  return { font, x, y, align, most, box: { x: startOf(x, width, align), y: y - size * 0.8, w: width, h: size } };
-}
-
-/** Where a text of this width begins that is written at `x`. */
-const startOf = (x: number, width: number, align: CanvasTextAlign) => (align === "left" ? x : align === "right" ? x - width : x - width / 2);
-
 const PLACEHOLDER = { width: 1440, height: 900 };
 
-export function clamp(v: number, lo: number, hi: number): number {
+function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
-}
-
-/** A canvas wrapped around its screenshot, which has `s` times its own size. `p` is the margin as a share of the shorter side. */
-function wrapped(doc: Doc, iw: number, ih: number, s: number, p: number) {
-  const [w, h] = [iw * s, ih * s];
-  // Frame and text go with the size of the screenshot, and on a long page with its width.
-  const u = clamp(Math.min((w + h) / 3000, Math.max(1, w / 864)), 0.35, 8);
-  const inset = doc.layout.inset * u;
-  const insets = frameInsets(doc.frame.kind, w + 2 * inset, u);
-  const cardW = w + 2 * inset + insets.l + insets.r;
-  const cardH = h + 2 * inset + insets.t + insets.b;
-  const pad = (p * Math.min(cardW, cardH)) / (1 - 2 * p);
-  const W = Math.max(CANVAS_MIN, Math.round(cardW + 2 * pad));
-  const captionBlock = measureCaption(doc, W, u, pad);
-  const forCaption = captionBlock ? Math.max(pad, 40 * u) - pad + captionBlock.height + 26 * u : 0;
-  return { W, H: Math.max(CANVAS_MIN, Math.round(cardH + 2 * pad + forCaption)), u, inset, insets, cardW, cardH, pad, captionBlock };
 }
 
 /** Works out the whole arrangement of a document for a screenshot of the given size. */
@@ -202,15 +162,25 @@ export function computeLayout(doc: Doc, image: { width: number; height: number }
   let captionBlock: CaptionBlock | null;
 
   if (fit) {
-    // The screenshot keeps its own size and the canvas grows around it, as long as a browser can write the file.
-    let around = wrapped(doc, iw, ih, s, p);
-    for (let i = 0; i < 20; i++) {
-      const over = Math.max(around.W / MAX_EXPORT_SIDE, around.H / MAX_EXPORT_SIDE, Math.sqrt((around.W * around.H) / MAX_EXPORT_PIXELS));
-      if (over <= 1) break;
-      s *= 0.998 / over;
-      around = wrapped(doc, iw, ih, s, p);
+    // The screenshot is shown at 1:1 and the canvas grows around it.
+    const limit = Math.min(1, (CANVAS_MAX * 0.8) / Math.max(iw, ih));
+    s = limit;
+    u = clamp((iw * s + ih * s) / 3000, 0.35, 4);
+    inset = doc.layout.inset * u;
+    insets = frameInsets(kind, iw * s + 2 * inset, u);
+    cardW = iw * s + 2 * inset + insets.l + insets.r;
+    cardH = ih * s + 2 * inset + insets.t + insets.b;
+    if (cardW <= cardH) {
+      W = cardW / (1 - 2 * p);
+      pad = p * W;
+    } else {
+      pad = (p * cardH) / (1 - 2 * p);
+      W = cardW + 2 * pad;
     }
-    ({ W, H, u, pad, inset, insets, cardW, cardH, captionBlock } = around);
+    W = Math.round(clamp(W, CANVAS_MIN, CANVAS_MAX * 2));
+    captionBlock = measureCaption(doc, W, u, pad);
+    H = cardH + 2 * pad + (captionBlock ? Math.max(pad, 40 * u) - pad + captionBlock.height + 26 * u : 0);
+    H = Math.round(clamp(H, CANVAS_MIN, CANVAS_MAX * 2));
   } else {
     W = clamp(Math.round(doc.canvas.width), CANVAS_MIN, CANVAS_MAX);
     H = clamp(Math.round(doc.canvas.height), CANVAS_MIN, CANVAS_MAX);
@@ -285,13 +255,11 @@ export function computeLayout(doc: Doc, image: { width: number; height: number }
     const side = Math.max(pad, 48 * u);
     const align = doc.caption.align;
     const startY = top ? capMargin : H - capMargin - captionBlock.height;
-    const x = align === "left" ? side : align === "right" ? W - side : W / 2;
-    const width = Math.max(...captionBlock.lines.map((l) => l.width));
     caption = {
       lines: captionBlock.lines.map((l) => ({ ...l, y: l.y + startY })),
-      x,
+      x: align === "left" ? side : align === "right" ? W - side : W / 2,
       align,
-      box: { x: startOf(x, width, align), y: startY, w: width, h: captionBlock.height },
+      color: doc.caption.color,
     };
   }
 
@@ -301,7 +269,6 @@ export function computeLayout(doc: Doc, image: { width: number; height: number }
     u,
     pad,
     caption,
-    watermark: placeWatermark(doc, W, H, u),
     stage,
     cardW,
     cardH,

@@ -1,34 +1,30 @@
-import { drawAnnotation, drawSpotlights, overhang, type DrawContext } from "./annotations";
+import { drawAnnotation, drawRedaction, type DrawContext } from "./annotations";
 import { drawBackground } from "./backgrounds";
 import { RegionCache } from "./blur";
 import { luminance, rgba } from "./color";
-import { MAX_EXPORT_SIDE, shadowPresets, type ShadowLayer } from "./defaults";
-import { clipToPicture, drawFrame, roundRectPath } from "./frames";
-import { applyMat, clamp, computeLayout, type Layout } from "./geometry";
-import { type HiddenCopy, hiddenCopy, veilsOf } from "./hide";
+import { fontStack, shadowPresets, type ShadowLayer } from "./defaults";
+import { drawFrame, roundRectPath } from "./frames";
+import { applyMat, computeLayout, type Layout } from "./geometry";
 import { textDirection } from "./text";
-import type { Assets, Doc, Point } from "./types";
-import { textColors } from "./wall";
+import type { Assets, Doc } from "./types";
 
 /**
  * One renderer draws both the on-screen preview and the exported file; only the scale differs.
  * That is what keeps exported pixels identical to what the preview shows.
  *
- * Order: background, then the "card" (frame, screenshot without what is hidden, spotlights, other marks)
- * with its shadow, then caption and watermark. A card that hangs straight is drawn where it hangs, so
- * that a screenshot at its own size keeps every pixel. A turned or tilted one is drawn flat on a
- * canvas of its own first and then placed.
+ * Order: background, then the "card" (frame, screenshot, redactions, annotations) which is drawn
+ * flat on its own canvas and then placed with rotation and perspective, then its shadow, then
+ * caption and watermark.
  */
 
 export type RenderCache = {
   regions: RegionCache;
   card: HTMLCanvasElement | null;
   placed: HTMLCanvasElement | null;
-  hidden: HiddenCopy | null;
 };
 
 export function createRenderCache(): RenderCache {
-  return { regions: new RegionCache(), card: null, placed: null, hidden: null };
+  return { regions: new RegionCache(), card: null, placed: null };
 }
 
 function sized(existing: HTMLCanvasElement | null, w: number, h: number): HTMLCanvasElement {
@@ -38,15 +34,7 @@ function sized(existing: HTMLCanvasElement | null, w: number, h: number): HTMLCa
   return c;
 }
 
-/** Gives the pixels of a canvas back at once. */
-export function release(canvas: HTMLCanvasElement): void {
-  canvas.width = 0;
-  canvas.height = 0;
-}
-
 const CARD_MARGIN = 2;
-/** The canvas of a turned or tilted card never gets more pixels than this. */
-const CARD_PIXELS = 40_000_000;
 
 function drawPlaceholder(ctx: CanvasRenderingContext2D, w: number, h: number): void {
   ctx.fillStyle = "#f8fafc";
@@ -61,109 +49,102 @@ function drawPlaceholder(ctx: CanvasRenderingContext2D, w: number, h: number): v
   ctx.fill();
 }
 
-/** Draws the card: frame, screenshot and marks. The context is in card units. `picture` is the screenshot without what is hidden. */
-function drawCard(ctx: CanvasRenderingContext2D, doc: Doc, layout: Layout, picture: HTMLCanvasElement | null, edgeColor: string): void {
-  const { image, imageW: iw, imageH: ih, s } = layout;
-  const dc: DrawContext = { picture, edgeColor, iw, ih, lightImage: luminance(edgeColor) > 0.2 };
-  const inPicture = (draw: () => void) => {
-    ctx.save();
-    ctx.translate(image.x, image.y);
-    ctx.scale(s, s);
-    draw();
-    ctx.restore();
+/** Draws the flat card: frame, screenshot and annotations, at `rho` pixels per card unit. */
+function renderCard(card: HTMLCanvasElement, doc: Doc, assets: Assets, layout: Layout, rho: number, cache?: RenderCache): void {
+  const ctx = card.getContext("2d");
+  if (!ctx) return;
+  const img = assets.image;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, card.width, card.height);
+  ctx.setTransform(rho, 0, 0, rho, CARD_MARGIN, CARD_MARGIN);
+  const insetColor = doc.layout.insetColor === "auto" ? (img?.edgeColor ?? "#ffffff") : doc.layout.insetColor;
+  const dc: DrawContext = {
+    image: img,
+    iw: layout.imageW,
+    ih: layout.imageH,
+    cache: cache?.regions,
+    lightImage: luminance(img?.edgeColor ?? "#ffffff") > 0.2,
   };
-  drawFrame(ctx, doc, layout, doc.layout.insetColor === "auto" ? edgeColor : doc.layout.insetColor, () =>
-    inPicture(() => {
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      if (picture) ctx.drawImage(picture, 0, 0, iw, ih);
-      else drawPlaceholder(ctx, iw, ih);
-      drawSpotlights(ctx, doc.annotations, dc);
-    }),
-  );
-  for (const mark of doc.annotations) {
+  drawFrame(ctx, doc, { cardW: layout.cardW, cardH: layout.cardH, content: layout.content, image: layout.image, u: layout.u }, insetColor, () => {
     ctx.save();
-    // The highlighter dyes the screenshot. Everything else lies on top and may hang over the frame.
-    if (mark.type === "highlight") clipToPicture(ctx, doc, layout);
-    inPicture(() => drawAnnotation(ctx, mark, dc));
+    ctx.translate(layout.image.x, layout.image.y);
+    ctx.scale(layout.s, layout.s);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    if (img) ctx.drawImage(img.source, 0, 0, layout.imageW, layout.imageH);
+    else drawPlaceholder(ctx, layout.imageW, layout.imageH);
+    for (const a of doc.annotations) drawRedaction(ctx, a, dc);
+    for (const a of doc.annotations) drawAnnotation(ctx, a, dc);
     ctx.restore();
-  }
+  });
 }
-
-/** How far a triangle reaches over its edges: more than half the diagonal of a pixel, so that one side covers every pixel on an edge fully. */
-const OVERLAP = 0.75;
 
 /**
  * Draws `src` through a projective map by splitting it into a grid of small triangles, each
  * drawn with the affine transform that matches its three corners. With enough cells the result
  * is indistinguishable from a true perspective transform.
  */
-function warpImage(ctx: CanvasRenderingContext2D, src: HTMLCanvasElement, map: (x: number, y: number) => Point, cells: number): void {
-  const cw = src.width / cells;
-  const ch = src.height / cells;
-  const corners: Point[][] = [];
+function warpImage(
+  ctx: CanvasRenderingContext2D,
+  src: HTMLCanvasElement,
+  map: (x: number, y: number) => { x: number; y: number },
+  cells: number,
+): void {
+  const sw = src.width;
+  const sh = src.height;
+  const pts: { x: number; y: number }[] = [];
   for (let j = 0; j <= cells; j++) {
-    corners.push([]);
-    for (let i = 0; i <= cells; i++) corners[j].push(map(i * cw, j * ch));
+    for (let i = 0; i <= cells; i++) pts.push(map((i / cells) * sw, (j / cells) * sh));
   }
-
-  const triangle = (a: Point, b: Point, c: Point, p: Point, q: Point, r: Point) => {
-    const den = a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y);
-    const m11 = (p.x * (b.y - c.y) + q.x * (c.y - a.y) + r.x * (a.y - b.y)) / den;
-    const m12 = (p.x * (c.x - b.x) + q.x * (a.x - c.x) + r.x * (b.x - a.x)) / den;
-    const m13 = p.x - m11 * a.x - m12 * a.y;
-    const m21 = (p.y * (b.y - c.y) + q.y * (c.y - a.y) + r.y * (a.y - b.y)) / den;
-    const m22 = (p.y * (c.x - b.x) + q.y * (a.x - c.x) + r.y * (b.x - a.x)) / den;
-    const m23 = p.y - m21 * a.x - m22 * a.y;
-    const det = m11 * m22 - m12 * m21;
-    // Seen exactly from the side there is nothing to draw.
-    if (!(Math.abs(det) > 1e-9)) return;
-
-    const turn = Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const cw = sw / cells;
+  const ch = sh / cells;
+  const tri = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number, a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }) => {
+    const den = ax * (by - cy) + bx * (cy - ay) + cx * (ay - by);
+    if (Math.abs(den) < 1e-9) return;
+    const m11 = (a.x * (by - cy) + b.x * (cy - ay) + c.x * (ay - by)) / den;
+    const m12 = (a.x * (cx - bx) + b.x * (ax - cx) + c.x * (bx - ax)) / den;
+    const m13 = (a.x * (bx * cy - cx * by) + b.x * (cx * ay - ax * cy) + c.x * (ax * by - bx * ay)) / den;
+    const m21 = (a.y * (by - cy) + b.y * (cy - ay) + c.y * (ay - by)) / den;
+    const m22 = (a.y * (cx - bx) + b.y * (ax - cx) + c.y * (bx - ax)) / den;
+    const m23 = (a.y * (bx * cy - cx * by) + b.y * (cx * ay - ax * cy) + c.y * (ax * by - bx * ay)) / den;
+    // Grow the clip a little so neighbouring triangles overlap instead of leaving hairline seams.
+    const gx = (a.x + b.x + c.x) / 3;
+    const gy = (a.y + b.y + c.y) / 3;
+    const grow = (p: { x: number; y: number }) => {
+      const dx = p.x - gx;
+      const dy = p.y - gy;
+      const len = Math.hypot(dx, dy) || 1;
+      return { x: p.x + (dx / len) * 0.8, y: p.y + (dy / len) * 0.8 };
+    };
+    const ga = grow(a);
+    const gb = grow(b);
+    const gc = grow(c);
     ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.beginPath();
-    for (const [from, to] of [
-      [p, q],
-      [q, r],
-      [r, p],
-    ]) {
-      const reach = (turn * OVERLAP) / (Math.hypot(to.x - from.x, to.y - from.y) || 1);
-      const ox = (to.y - from.y) * reach;
-      const oy = (from.x - to.x) * reach;
-      ctx.lineTo(from.x + ox, from.y + oy);
-      ctx.lineTo(to.x + ox, to.y + oy);
-    }
+    ctx.moveTo(ga.x, ga.y);
+    ctx.lineTo(gb.x, gb.y);
+    ctx.lineTo(gc.x, gc.y);
     ctx.closePath();
     ctx.clip();
-
-    // Take away what the neighbour drew under this side and add this side in its place, both through the same soft
-    // edge. Drawn over each other instead, a seam would show the backdrop or double what is half transparent.
-    const left = Math.min(p.x, q.x, r.x) - 2;
-    const top = Math.min(p.y, q.y, r.y) - 2;
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.fillRect(left, top, Math.max(p.x, q.x, r.x) + 2 - left, Math.max(p.y, q.y, r.y) + 2 - top);
-    ctx.globalCompositeOperation = "lighter";
     ctx.setTransform(m11, m21, m12, m22, m13, m23);
-    const mx = (OVERLAP * Math.hypot(m22, m12)) / Math.abs(det) + 2;
-    const my = (OVERLAP * Math.hypot(m21, m11)) / Math.abs(det) + 2;
-    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x) - mx));
-    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y) - my));
-    const x1 = Math.min(src.width, Math.ceil(Math.max(a.x, b.x, c.x) + mx));
-    const y1 = Math.min(src.height, Math.ceil(Math.max(a.y, b.y, c.y) + my));
+    const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx)) - 2);
+    const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy)) - 2);
+    const x1 = Math.min(sw, Math.ceil(Math.max(ax, bx, cx)) + 2);
+    const y1 = Math.min(sh, Math.ceil(Math.max(ay, by, cy)) + 2);
     ctx.drawImage(src, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
     ctx.restore();
   };
-
-  ctx.fillStyle = "#000000";
   for (let j = 0; j < cells; j++) {
     for (let i = 0; i < cells; i++) {
-      const nw = { x: i * cw, y: j * ch };
-      const ne = { x: nw.x + cw, y: nw.y };
-      const sw = { x: nw.x, y: nw.y + ch };
-      const se = { x: ne.x, y: sw.y };
-      triangle(nw, ne, sw, corners[j][i], corners[j][i + 1], corners[j + 1][i]);
-      triangle(ne, se, sw, corners[j][i + 1], corners[j + 1][i + 1], corners[j + 1][i]);
+      const p00 = pts[j * (cells + 1) + i];
+      const p10 = pts[j * (cells + 1) + i + 1];
+      const p01 = pts[(j + 1) * (cells + 1) + i];
+      const p11 = pts[(j + 1) * (cells + 1) + i + 1];
+      const x = i * cw;
+      const y = j * ch;
+      tri(x, y, x + cw, y, x, y + ch, p00, p10, p01);
+      tri(x + cw, y, x + cw, y + ch, x, y + ch, p10, p11, p01);
     }
   }
 }
@@ -178,8 +159,6 @@ export type RenderOptions = {
   cache?: RenderCache;
   /** Painted under everything; used for JPEG, which cannot be transparent. */
   matte?: string;
-  /** Canvas units that are drawn around the document too, for a picture that may swing over its edge. */
-  bleed?: number;
 };
 
 /**
@@ -187,19 +166,17 @@ export type RenderOptions = {
  * layout it used.
  */
 export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets, scale: number, options: RenderOptions = {}): Layout {
-  const { cache, bleed = 0 } = options;
+  const { cache } = options;
   const layout = computeLayout(doc, assets.image);
   const { W, H, u } = layout;
-  const [across, down] = [W + 2 * bleed, H + 2 * bleed];
-  const pw = Math.max(1, Math.round(across * scale));
-  const ph = Math.max(1, Math.round(down * scale));
+  const pw = Math.max(1, Math.round(W * scale));
+  const ph = Math.max(1, Math.round(H * scale));
   if (target.width !== pw) target.width = pw;
   if (target.height !== ph) target.height = ph;
   const ctx = target.getContext("2d");
   if (!ctx) return layout;
-  const sx = pw / across;
-  const sy = ph / down;
-  const [ox, oy] = [bleed * sx, bleed * sy];
+  const sx = pw / W;
+  const sy = ph / H;
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "source-over";
@@ -210,21 +187,17 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
     ctx.fillStyle = options.matte;
     ctx.fillRect(0, 0, pw, ph);
   }
-  ctx.setTransform(sx, 0, 0, sy, ox, oy);
+  ctx.setTransform(sx, 0, 0, sy, 0, 0);
   drawBackground(ctx, doc.background, W, H, u, assets.bgImage, cache?.regions);
 
-  // From here on nothing sees the original any more.
-  const { image } = assets;
-  const veils = image ? veilsOf(doc.annotations, layout.imageW, layout.imageH) : [];
-  const hidden = image && veils.length ? hiddenCopy(image, veils, cache?.hidden ?? null, cache?.regions) : null;
-  if (cache) {
-    if (cache.hidden && !hidden) release(cache.hidden.canvas);
-    cache.hidden = hidden;
-  }
-  const picture = hidden?.canvas ?? image?.source ?? null;
-  const edgeColor = image?.edgeColor ?? "#ffffff";
+  // The flat card, at the resolution its most magnified part needs.
+  let rho = scale * layout.k * layout.magnify;
+  rho = Math.min(rho, 8192 / layout.cardW, 8192 / layout.cardH, Math.sqrt(40_000_000 / (layout.cardW * layout.cardH)));
+  const card = sized(cache?.card ?? null, Math.ceil(layout.cardW * rho) + CARD_MARGIN * 2, Math.ceil(layout.cardH * rho) + CARD_MARGIN * 2);
+  if (cache) cache.card = card;
+  renderCard(card, doc, assets, layout, rho, cache);
 
-  // The card, on a transparent layer the size of the output.
+  // Place it on a transparent layer the size of the output.
   const placed = sized(cache?.placed ?? null, pw, ph);
   if (cache) cache.placed = placed;
   const pctx = placed.getContext("2d");
@@ -234,49 +207,26 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
     pctx.imageSmoothingEnabled = true;
     pctx.imageSmoothingQuality = "high";
     const M = layout.M;
-    if (layout.flat && doc.layout.rotate === 0) {
-      pctx.setTransform(sx * M[0], 0, 0, sy * M[4], ox + sx * M[2], oy + sy * M[5]);
-      drawCard(pctx, doc, layout, picture, edgeColor);
+    if (layout.flat) {
+      const a = (sx * M[0]) / rho;
+      const b = (sy * M[3]) / rho;
+      const c = (sx * M[1]) / rho;
+      const d = (sy * M[4]) / rho;
+      pctx.setTransform(a, b, c, d, sx * M[2] - (a + c) * CARD_MARGIN, sy * M[5] - (b + d) * CARD_MARGIN);
+      pctx.drawImage(card, 0, 0);
     } else {
-      // Flat on its own canvas first, at the resolution its most magnified part needs.
-      const over = overhang(doc.annotations, layout);
-      const [cw, ch] = [layout.cardW + over.l + over.r, layout.cardH + over.t + over.b];
-      const rho = Math.min(scale * layout.k * layout.magnify, MAX_EXPORT_SIDE / cw, MAX_EXPORT_SIDE / ch, Math.sqrt(CARD_PIXELS / (cw * ch)));
-      const [left, top] = [CARD_MARGIN + over.l * rho, CARD_MARGIN + over.t * rho];
-      const card = sized(cache?.card ?? null, Math.ceil(cw * rho) + CARD_MARGIN * 2, Math.ceil(ch * rho) + CARD_MARGIN * 2);
-      if (cache) cache.card = card;
-      const cctx = card.getContext("2d");
-      if (cctx) {
-        cctx.setTransform(1, 0, 0, 1, 0, 0);
-        cctx.clearRect(0, 0, card.width, card.height);
-        cctx.setTransform(rho, 0, 0, rho, left, top);
-        drawCard(cctx, doc, layout, picture, edgeColor);
-      }
-      if (layout.flat) {
-        const a = (sx * M[0]) / rho;
-        const b = (sy * M[3]) / rho;
-        const c = (sx * M[1]) / rho;
-        const d = (sy * M[4]) / rho;
-        pctx.setTransform(a, b, c, d, ox + sx * M[2] - a * left - c * top, oy + sy * M[5] - b * left - d * top);
-        pctx.drawImage(card, 0, 0);
-      } else {
-        warpImage(
-          pctx,
-          card,
-          (x, y) => {
-            const p = applyMat(M, (x - left) / rho, (y - top) / rho);
-            return { x: ox + p.x * sx, y: oy + p.y * sy };
-          },
-          // Large files get smaller pieces, so that straight lines stay straight.
-          Math.round(clamp(Math.max(pw, ph) / 100, 28, 56)),
-        );
-      }
-      // Two canvases the size of the export would otherwise wait for the garbage collector, one pair per picture of a batch.
-      if (!cache) release(card);
+      warpImage(
+        pctx,
+        card,
+        (x, y) => {
+          const p = applyMat(M, (x - CARD_MARGIN) / rho, (y - CARD_MARGIN) / rho);
+          return { x: p.x * sx, y: p.y * sy };
+        },
+        28,
+      );
     }
     pctx.setTransform(1, 0, 0, 1, 0, 0);
   }
-  if (!cache && hidden) release(hidden.canvas);
 
   // Shadows come from the placed layer's own outline, so they follow rotation and tilt.
   // Each one is drawn by moving the layer off-canvas and offsetting its shadow back.
@@ -294,10 +244,9 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
   }
   ctx.drawImage(placed, 0, 0);
 
-  ctx.setTransform(sx, 0, 0, sy, ox, oy);
-  const colors = textColors(doc, layout, assets.bgImage?.edgeColor);
+  ctx.setTransform(sx, 0, 0, sy, 0, 0);
   if (layout.caption) {
-    ctx.fillStyle = colors.caption;
+    ctx.fillStyle = layout.caption.color;
     ctx.textAlign = layout.caption.align;
     ctx.textBaseline = "alphabetic";
     for (const line of layout.caption.lines) {
@@ -306,16 +255,20 @@ export function renderScene(target: HTMLCanvasElement, doc: Doc, assets: Assets,
       ctx.fillText(line.text, layout.caption.x, line.y);
     }
   }
-  if (layout.watermark) {
-    const { font, x, y, align, most } = layout.watermark;
-    ctx.font = font;
-    ctx.fillStyle = rgba(colors.watermark, doc.watermark.opacity / 100);
-    ctx.textAlign = align;
+  const wm = doc.watermark;
+  if (wm.enabled && wm.text.trim()) {
+    const size = wm.size * u;
+    const margin = 22 * u;
+    ctx.font = `600 ${size.toFixed(2)}px ${fontStack("sans")}`;
+    ctx.fillStyle = rgba(wm.color, wm.opacity / 100);
     ctx.textBaseline = "alphabetic";
-    ctx.direction = textDirection(doc.watermark.text);
-    ctx.fillText(doc.watermark.text, x, y, most);
+    const horizontal = wm.position[1];
+    ctx.textAlign = horizontal === "l" ? "left" : horizontal === "r" ? "right" : "center";
+    const x = horizontal === "l" ? margin : horizontal === "r" ? W - margin : W / 2;
+    const y = wm.position[0] === "t" ? margin + size * 0.8 : H - margin - size * 0.2;
+    ctx.direction = textDirection(wm.text);
+    ctx.fillText(wm.text, x, y, Math.max(1, W - margin * 2));
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (!cache) release(placed);
   return layout;
 }

@@ -1,55 +1,60 @@
-"use client";
-import { Menu } from "lucide-react";
+import { LanguageMenu } from "../../app/language";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { LanguageMenu } from "@/app/language";
-import { LoadoutButton } from "@/kit";
-import { pages } from "@/lib/site";
-import { closeFlyout, Flyout } from "./flyout";
-import { ThemeButton } from "./theme-button";
+import { ArrowRight, Menu } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { navLinks } from "@/lib/site";
+import { Logo } from "./logo";
+import { ThemeToggle } from "./theme-toggle";
 
-export function Brand() {
-  return (
-    <Link href="/" className="brand" translate="no">
-      {/* eslint-disable-next-line @next/next/no-img-element -- a small SVG that is its own best size */}
-      <img src="/icon.svg" alt="" width={32} height={32} />
-      ShotFrame
-    </Link>
-  );
-}
-
-/** The same row on every page: name, pages, language, theme, all apps. On a phone the pages fold into a menu. */
 export function SiteHeader() {
-  const here = usePathname();
-  const links = (className?: string) => (
-    <nav aria-label="Main">
-      {pages.map(({ href, title }) => (
-        <Link key={href} href={href} className={className} aria-current={here === href ? "page" : undefined} onClick={(event) => closeFlyout(event.currentTarget)}>
-          {title}
-        </Link>
-      ))}
-    </nav>
-  );
   return (
-    <header className="site-head">
-      <Brand />
-      {links()}
-      <div className="site-tools">
-        <LanguageMenu />
-        <ThemeButton />
-        <Flyout className="icon-button pages-button" label="Menu" title="Menu" sheetClass="pages" button={<Menu size={22} aria-hidden="true" />}>
-          {links("choice")}
-        </Flyout>
-        <LoadoutButton />
+    <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:px-6">
+        <Logo />
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+          {navLinks.map((l) => (
+            <Link key={l.href} href={l.href} className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="ms-auto flex items-center gap-1.5">
+          <LanguageMenu />
+          <ThemeToggle />
+          <Button asChild size="lg" className="hidden bg-brand text-brand-foreground hover:bg-brand/90 sm:inline-flex">
+            <Link href="/editor/">
+              Open the editor <ArrowRight />
+            </Link>
+          </Button>
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu">
+                <Menu />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-72">
+              <SheetHeader>
+                <SheetTitle>Menu</SheetTitle>
+              </SheetHeader>
+              <nav className="flex flex-col gap-1 px-4" aria-label="Mobile">
+                {navLinks.map((l) => (
+                  <SheetClose asChild key={l.href}>
+                    <Link href={l.href} className="rounded-md px-3 py-2 text-sm hover:bg-muted">
+                      {l.label}
+                    </Link>
+                  </SheetClose>
+                ))}
+                <Button asChild className="mt-3 bg-brand text-brand-foreground hover:bg-brand/90">
+                  <Link href="/editor/">
+                    Open the editor <ArrowRight />
+                  </Link>
+                </Button>
+              </nav>
+            </SheetContent>
+          </Sheet>
+        </div>
       </div>
     </header>
-  );
-}
-
-export function SkipLink() {
-  return (
-    <a className="skip" href="#main">
-      Skip to the content
-    </a>
   );
 }

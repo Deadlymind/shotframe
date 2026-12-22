@@ -1,371 +1,234 @@
 "use client";
-import { type KeyboardEvent, type MouseEvent, type PointerEvent, useMemo, useRef, useState } from "react";
-import { Scene } from "@/components/picture/scene";
-import { t } from "@/i18n";
-import { firstPicture } from "@/lib/first";
-import { onlySample } from "@/lib/bench";
-import { PHONE, useMedia, useMounted, useSize } from "@/lib/hooks";
-import { annBounds, annHandles, annotationAt, defaultAnnotationAt, evenly, type HandleId, hitTest, isBox, moveAnnotation, nudgeSize, paintedBounds, resizeAnnotation } from "@/lib/shot/annotations";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { annBounds, annHandles, defaultAnnotationAt, hitTest, isBox, moveAnnotation, nudgeSize, resizeAnnotation, type HandleId } from "@/lib/shot/annotations";
 import { createAnnotation } from "@/lib/shot/defaults";
-import { canvasToImage, clamp, imageToCanvas } from "@/lib/shot/geometry";
-import type { Annotation, Point, Rect } from "@/lib/shot/types";
-import { shotTitle } from "@/lib/titles";
-import type { View } from "@/lib/view";
-import { useDesk } from "./desk";
-import { Grips } from "./grips";
-import { StageNote } from "./stage-note";
-import { useView } from "./use-view";
+import { canvasToImage, imageToCanvas } from "@/lib/shot/geometry";
+import { createRenderCache, renderScene, type RenderCache } from "@/lib/shot/render";
+import type { Annotation, Point } from "@/lib/shot/types";
+import { cn } from "@/lib/utils";
+import { useEditor } from "./context";
 
 type Drag =
-  | { kind: "make"; id: string; made: Annotation; start: Annotation; from: Point; client: Point; moved: boolean }
-  | { kind: "move"; id: string; from: Point; client: Point; moved: boolean }
-  /** `off` leads from the pointer to the corner it pulls, because a handle may lie beside its corner. */
-  | { kind: "size"; id: string; start: Annotation; handle: HandleId; off: Point; client: Point; moved: boolean }
-  | { kind: "pan"; from: Point; client: Point; moved: boolean }
-  | { kind: "look"; from: View; client: Point; moved: boolean };
+  | { kind: "create" | "move"; id: string; start: Annotation; from: Point; fromClient: Point; moved: boolean; tag: string }
+  | { kind: "resize"; id: string; start: Annotation; handle: HandleId; tag: string }
+  | { kind: "pan"; from: Point; fromClient: Point; x: number; y: number; moved: boolean; tag: string };
 
-const cursors: Record<HandleId, string> = {
-  nw: "nwse-resize",
-  se: "nwse-resize",
-  size: "nwse-resize",
-  ne: "nesw-resize",
-  sw: "nesw-resize",
-  n: "ns-resize",
-  s: "ns-resize",
-  e: "ew-resize",
-  w: "ew-resize",
-  p1: "crosshair",
-  p2: "crosshair",
-  source: "move",
-};
+let dragCounter = 0;
 
-const hold = (value: number, limit: number) => clamp(value, -limit, limit);
-/** Half the side of a handle, in pixels of the page. */
-const HANDLE = 6;
-/** The line around a mark leaves this much air, so that it covers neither its colour nor its edge. */
-const AIR = 3.5;
-/** A mark that is smaller than this on the page gets fewer handles, and they lie outside of it: it has to be seen what it covers. */
-const SMALL_MARK = 72;
-/** Two presses that are closer to each other than this, in milliseconds and in pixels, mean the same thing. */
-const TWICE = { time: 500, way: 6 };
-/** Below a narrower picture its size would run into the marks at the corners. */
-const NARROW = { alone: 312, withHint: 572 };
-
-/** A picture that is almost in the middle goes there. */
-const settle = (value: number) => (Math.abs(value) < 0.6 ? 0 : Math.round(value * 10) / 10);
-
-/** The picture on the wall, with everything that can be done to it by hand. */
+/** The live preview, plus the pointer and keyboard handling for annotations. */
 export function Stage() {
-  const desk = useDesk();
-  const { doc, layout, assets, tool, selected, shot } = desk;
-  const { W, H, imageW: iw, imageH: ih } = layout;
-  const wall = useRef<HTMLDivElement>(null);
-  const sheet = useRef<HTMLDivElement>(null);
-  const room = useSize(wall);
-  const drag = useRef<Drag | null>(null);
-  /** What the last press was on. A card that opens after a first click moves the picture away from under the second. */
-  const last = useRef<{ id: string | null; time: number; client: Point }>({ id: null, time: -TWICE.time, client: { x: 0, y: 0 } });
-  const [held, setHeld] = useState<string | null>(null);
-  const [drawn, setDrawn] = useState(false);
-  // Only a page that comes from the server has a picture that was made earlier. After a click on a link, the work is there at once.
-  const awake = useMounted();
-  const [stands] = useState(!awake);
-  const giveUp = () => {
-    drag.current = null;
-    setHeld(null);
-    desk.cancel();
-  };
-  // On a phone, marks are made on a screenshot that fills the wall. What is around it matters to the other sections.
-  const phone = useMedia(PHONE);
-  const marking = phone && (desk.section === "marks" || tool !== "select" || selected !== null);
-  const close = useMemo(() => (marking && assets.image ? boundsOf([imageToCanvas(layout, 0, 0), imageToCanvas(layout, 1, 0), imageToCanvas(layout, 1, 1), imageToCanvas(layout, 0, 1)]) : null), [marking, assets.image, layout]);
-  const look = useView({ wall, sheet, room, canvas: { w: W, h: H }, about: shot.id, close, whole: desk.away, onPinch: giveUp });
-  const { zoom, view } = look;
-  const [width, height] = [Math.floor(W * zoom), Math.floor(H * zoom)];
+  const { doc, assets, layout, tool, setTool, selected, select, update, patch, annColor, annotationCreated } = useEditor();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const hitRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cacheRef = useRef<RenderCache | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const [avail, setAvail] = useState({ w: 0, h: 0 });
 
-  const shown = held ? (doc.annotations.find(({ id }) => id === held) ?? null) : selected;
-  const outline = useMemo(() => {
-    if (!shown || !zoom) return null;
-    const { x, y, w, h } = annBounds(shown, iw, ih);
-    const on = (px: number, py: number) => imageToCanvas(layout, px / iw, py / ih);
-    // Pixels of the page for one of the screenshot.
-    const px = zoom * layout.k * layout.s;
-    const small = shown.type !== "arrow" && Math.min(w, h) * px < SMALL_MARK;
-    // A shape is painted on both sides of its edge.
-    const by = (shown.type === "rect" || shown.type === "ellipse" ? x - paintedBounds(shown, iw, ih).x : 0) + AIR / px;
-    const corners = [on(x - by, y - by), on(x + w + by, y - by), on(x + w + by, y + h + by), on(x - by, y + h + by)];
-    const handles = annHandles(shown, iw, ih)
-      .filter(({ id }) => !small || !isBox(shown) || id === "nw" || id === "se")
-      .map(({ id, x: hx, y: hy }) => {
-        const beyond = shown.type === "arrow" || id === "source" ? 0 : by + (small ? HANDLE / px : 0);
-        const at = on(hx + Math.sign(hx - (x + w / 2)) * beyond, hy + Math.sign(hy - (y + h / 2)) * beyond);
-        return { id, corner: { x: hx / iw, y: hy / ih }, ...at };
-      });
-    return { line: shown.type === "arrow" ? null : corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" "), dashed: !isBox(shown), handles };
-  }, [shown, layout, iw, ih, zoom]);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const r = entries[0].contentRect;
+      setAvail({ w: r.width, h: r.height });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-  /** Where a pointer is, in the units of the canvas. */
-  const canvasPoint = (event: { clientX: number; clientY: number }): Point => {
-    const box = sheet.current?.getBoundingClientRect();
-    if (!box?.width) return { x: 0, y: 0 };
-    return { x: ((event.clientX - box.left) / box.width) * W, y: ((event.clientY - box.top) / box.height) * H };
-  };
-  const under = (event: PointerEvent, canvas: Point): { handle: HandleId; corner: Point } | { mark: Annotation } | null => {
-    const touch = event.pointerType === "touch";
-    if (selected && !held) {
-      const near = outline?.handles.find((handle) => Math.hypot(handle.x - canvas.x, handle.y - canvas.y) * zoom <= (touch ? 20 : 11));
-      if (near) return { handle: near.id, corner: near.corner };
-    }
-    const p = canvasToImage(layout, canvas.x, canvas.y);
-    const point = { x: p.x * iw, y: p.y * ih };
-    const tolerance = (touch ? 14 : 6) / Math.max(0.001, zoom * layout.k * layout.s);
-    // The mark that is already chosen stays in hand, even when another one lies on top of it.
-    const mark = selected && hitTest(selected, point, iw, ih, tolerance) ? selected : annotationAt(doc.annotations, point, iw, ih, tolerance);
-    return mark && { mark };
+  const { W, H } = layout;
+  const zoom = avail.w > 0 && avail.h > 0 ? Math.max(0.02, Math.min(avail.w / W, avail.h / H, 1.25)) : 0;
+  const dispW = Math.floor(W * zoom);
+  const dispH = Math.floor(H * zoom);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || dispW < 1) return;
+    const raf = requestAnimationFrame(() => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cacheRef.current ??= createRenderCache();
+      renderScene(canvas, doc, assets, (dispW * dpr) / W, { cache: cacheRef.current });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [doc, assets, dispW, W]);
+
+  const iw = layout.imageW;
+  const ih = layout.imageH;
+
+  const overlay = useMemo(() => {
+    if (!selected || zoom === 0) return null;
+    const b = annBounds(selected, iw, ih);
+    const corner = (x: number, y: number) => imageToCanvas(layout, x / iw, y / ih);
+    const outline =
+      selected.type === "arrow"
+        ? null
+        : [corner(b.x, b.y), corner(b.x + b.w, b.y), corner(b.x + b.w, b.y + b.h), corner(b.x, b.y + b.h)].map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    const handles = annHandles(selected, iw, ih).map((h) => ({ id: h.id, ...corner(h.x, h.y) }));
+    return { outline, handles, dashed: !isBox(selected) };
+  }, [selected, layout, iw, ih, zoom]);
+
+  const clientToCanvas = (e: { clientX: number; clientY: number }): Point => {
+    const r = hitRef.current?.getBoundingClientRect();
+    if (!r || r.width === 0) return { x: 0, y: 0 };
+    return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
   };
 
-  const finish = (made: Annotation) => {
-    desk.draw((marks) => [...marks, made]);
-    // Steps are placed in a row; everything else is made once and then looked at.
-    if (made.type !== "step") desk.pickTool("select");
-    if (made.type === "text") desk.write(made.id);
-    else desk.select(made.id);
-  };
+  const replace = (id: string, next: Annotation, tag: string) =>
+    update((d) => ({ ...d, annotations: d.annotations.map((a) => (a.id === id ? next : a)) }), tag);
 
-  const press = (event: PointerEvent<HTMLDivElement>) => {
-    // The middle button moves the view, with any tool in hand.
-    const wheel = event.button === 1 && look.near;
-    if ((event.button !== 0 && !wheel) || !event.isPrimary || !assets.image) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.focus({ preventScroll: true });
-    const canvas = canvasPoint(event);
-    const p = canvasToImage(layout, canvas.x, canvas.y);
-    const client = { x: event.clientX, y: event.clientY };
-    if (wheel) {
-      drag.current = { kind: "look", from: view, client, moved: false };
-      return;
-    }
-    const before = last.current;
-    const again = event.timeStamp - before.time < TWICE.time && Math.hypot(client.x - before.client.x, client.y - before.client.y) < TWICE.way;
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!assets.image || e.button !== 0) return;
+    const c = clientToCanvas(e);
+    const p = canvasToImage(layout, c.x, c.y);
+    const fromClient = { x: e.clientX, y: e.clientY };
+    dragCounter += 1;
+    const tag = `drag:${dragCounter}`;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.focus({ preventScroll: true });
+
     if (tool !== "select") {
-      // Nobody wants two steps on the same spot.
-      if (again) return;
-      const start = createAnnotation(tool, p.x, p.y, desk.color, shot.annotations);
-      last.current = { id: start.id, time: event.timeStamp, client };
-      drag.current = { kind: "make", id: start.id, made: start, start, from: p, client, moved: false };
-      setHeld(start.id);
-      if (tool === "text" || tool === "step") desk.sketch((marks) => [...marks, start]);
+      const a = createAnnotation(tool, p.x, p.y, annColor, doc.annotations);
+      update((d) => ({ ...d, annotations: [...d.annotations, a] }), tag);
+      select(a.id);
+      dragRef.current = { kind: a.type === "text" || a.type === "step" ? "move" : "create", id: a.id, start: a, from: p, fromClient, moved: false, tag };
+      if (a.type === "text" || a.type === "step") {
+        annotationCreated(a);
+        if (a.type === "text") setTool("select");
+      }
       return;
     }
-    const same = again ? doc.annotations.find(({ id }) => id === before.id) : undefined;
-    const hit = same ? { mark: same } : under(event, canvas);
-    last.current = { id: hit && "mark" in hit ? hit.mark.id : null, time: event.timeStamp, client };
-    if (hit && "handle" in hit && selected) drag.current = { kind: "size", id: selected.id, start: selected, handle: hit.handle, off: { x: hit.corner.x - p.x, y: hit.corner.y - p.y }, client, moved: false };
-    else if (hit && "mark" in hit) {
-      drag.current = { kind: "move", id: hit.mark.id, from: p, client, moved: false };
-      setHeld(hit.mark.id);
-    } else drag.current = look.near ? { kind: "look", from: view, client, moved: false } : { kind: "pan", from: canvas, client, moved: false };
+
+    if (selected) {
+      for (const h of annHandles(selected, iw, ih)) {
+        const hc = imageToCanvas(layout, h.x / iw, h.y / ih);
+        if (Math.hypot((hc.x - c.x) * zoom, (hc.y - c.y) * zoom) <= 11) {
+          dragRef.current = { kind: "resize", id: selected.id, start: selected, handle: h.id, tag };
+          return;
+        }
+      }
+    }
+    const tolerance = 6 / Math.max(0.001, zoom * layout.k * layout.s);
+    const point = { x: p.x * iw, y: p.y * ih };
+    for (let i = doc.annotations.length - 1; i >= 0; i--) {
+      const a = doc.annotations[i];
+      if (hitTest(a, point, iw, ih, tolerance)) {
+        select(a.id);
+        dragRef.current = { kind: "move", id: a.id, start: a, from: p, fromClient, moved: false, tag };
+        return;
+      }
+    }
+    select(null);
+    dragRef.current = { kind: "pan", from: c, fromClient, x: doc.layout.x, y: doc.layout.y, moved: false, tag };
   };
 
-  const pull = (event: PointerEvent<HTMLDivElement>) => {
-    const now = drag.current;
-    const canvas = canvasPoint(event);
-    if (!now) {
-      if (event.pointerType === "touch") return;
-      const hit = tool === "select" ? under(event, canvas) : null;
-      event.currentTarget.style.cursor = tool !== "select" ? "crosshair" : !hit ? "grab" : "handle" in hit ? cursors[hit.handle] : "move";
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const c = clientToCanvas(e);
+    const p = canvasToImage(layout, c.x, c.y);
+    if (drag.kind === "resize") {
+      replace(drag.id, resizeAnnotation(drag.start, drag.handle, p, iw, ih), drag.tag);
       return;
     }
-    if (!now.moved && Math.hypot(event.clientX - now.client.x, event.clientY - now.client.y) < 4) return;
-    now.moved = true;
-    if (now.kind === "look") {
-      event.currentTarget.style.cursor = "grabbing";
-      look.shift({ x: event.clientX - now.client.x, y: event.clientY - now.client.y }, now.from);
-      return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.fromClient.x, e.clientY - drag.fromClient.y) < 4) return;
+    drag.moved = true;
+    if (drag.kind === "pan") {
+      const x = Math.max(-60, Math.min(60, drag.x + ((c.x - drag.from.x) / W) * 100));
+      const y = Math.max(-60, Math.min(60, drag.y + ((c.y - drag.from.y) / H) * 100));
+      patch("layout", { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }, drag.tag);
+    } else if (drag.kind === "move") {
+      replace(drag.id, moveAnnotation(drag.start, p.x - drag.from.x, p.y - drag.from.y), drag.tag);
+    } else {
+      replace(drag.id, resizeAnnotation(drag.start, drag.start.type === "arrow" ? "p2" : "se", p, iw, ih), drag.tag);
     }
-    if (now.kind === "pan") {
-      const { x, y } = { x: ((canvas.x - now.from.x) / W) * 100, y: ((canvas.y - now.from.y) / H) * 100 };
-      event.currentTarget.style.cursor = "grabbing";
-      desk.preview((bench) => {
-        const { layout: before } = bench.look;
-        return { ...bench, look: { ...bench.look, layout: { ...before, x: settle(hold(before.x + x, 60)), y: settle(hold(before.y + y, 60)) } } };
-      });
-      return;
-    }
-    const p = canvasToImage(layout, canvas.x, canvas.y);
-    if (now.kind === "make") {
-      const { start, from } = now;
-      const end = event.shiftKey ? evenly(start.type, from, p, iw, ih) : p;
-      const made =
-        start.type === "text" || start.type === "step" || start.type === "magnifier"
-          ? moveAnnotation(start, p.x - from.x, p.y - from.y)
-          : resizeAnnotation(start, start.type === "arrow" ? "p2" : "se", end, iw, ih);
-      now.made = made;
-      desk.sketch((marks) => [...marks, made]);
-      return;
-    }
-    desk.sketch((marks) =>
-      marks.map((mark) => {
-        if (mark.id !== now.id) return mark;
-        if (now.kind === "move") return moveAnnotation(mark, p.x - now.from.x, p.y - now.from.y);
-        // The app's own word may be longer or shorter in the language of the page, so the shown one is measured.
-        const sized = resizeAnnotation(now.start, now.handle, { x: p.x + now.off.x, y: p.y + now.off.y }, iw, ih);
-        return mark.type === "text" && sized.type === "text" ? { ...mark, size: sized.size } : sized;
-      }),
-    );
   };
 
-  const release = (event: PointerEvent<HTMLDivElement>) => {
-    const now = drag.current;
-    drag.current = null;
-    setHeld(null);
-    event.currentTarget.style.cursor = "";
-    if (!now) return;
-    if (event.type === "pointercancel") {
-      desk.cancel();
-      return;
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (!drag || drag.kind !== "create") return;
+    let made = drag.start;
+    if (!drag.moved) {
+      // A click without a drag places a ready-made shape.
+      const sized = { ...defaultAnnotationAt(drag.start.type, drag.from.x, drag.from.y, drag.start.color, doc.annotations, iw, ih), id: drag.id };
+      replace(drag.id, sized, drag.tag);
+      made = sized;
     }
-    if (now.kind === "make") {
-      const { start, made, from, moved } = now;
-      const placed = moved || start.type === "text" || start.type === "step" ? made : { ...defaultAnnotationAt(start.type, from.x, from.y, start.color, shot.annotations, iw, ih), id: start.id };
-      finish(placed);
-      return;
-    }
-    if (now.kind === "look") {
-      if (!now.moved) desk.select(null);
-      return;
-    }
-    if (now.moved) desk.commit();
-    desk.select(now.kind === "pan" ? null : now.id);
+    annotationCreated(made);
+    setTool("select");
   };
 
-  const type = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!assets.image || event.ctrlKey || event.metaKey) return;
-    if (event.key === "Escape" && drag.current) {
-      event.preventDefault();
-      giveUp();
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!assets.image || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Enter" && tool !== "select") {
+      e.preventDefault();
+      const a = defaultAnnotationAt(tool, tool === "text" ? 0.42 : 0.5, tool === "text" ? 0.46 : 0.5, annColor, doc.annotations, iw, ih);
+      update((d) => ({ ...d, annotations: [...d.annotations, a] }));
+      select(a.id);
+      annotationCreated(a);
+      if (tool !== "step") setTool("select");
       return;
     }
-    if (event.key === "Enter" && tool !== "select") {
-      event.preventDefault();
-      const seen = look.near ? canvasToImage(layout, W * view.x, H * view.y) : tool === "text" ? { x: 0.42, y: 0.46 } : { x: 0.5, y: 0.5 };
-      finish(defaultAnnotationAt(tool, clamp(seen.x, 0.04, 0.96), clamp(seen.y, 0.04, 0.96), desk.color, shot.annotations, iw, ih));
-      return;
-    }
-    const way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-    if (!way) return;
-    event.preventDefault();
-    if (!selected && look.near) {
-      const step = event.shiftKey ? -240 : -60;
-      look.shift({ x: way[0] * step, y: way[1] * step });
-      return;
-    }
-    if (!selected) {
-      const step = event.shiftKey ? 2.5 : 0.5;
-      desk.dress("layout", { x: hold(desk.look.layout.x + way[0] * step, 60), y: hold(desk.look.layout.y + way[1] * step, 60) }, "arrow keys");
-      return;
-    }
-    const step = event.shiftKey ? 0.025 : 0.005;
-    const change = event.altKey ? nudgeSize : moveAnnotation;
-    desk.draw((marks) => marks.map((mark) => (mark.id === selected.id ? change(mark, way[0] * step, way[1] * step) : mark)), `${event.altKey ? "size" : "move"} ${selected.id}`);
+    if (!selected) return;
+    const dir: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const d = dir[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const step = e.shiftKey ? 0.025 : 0.005;
+    if (e.altKey) replace(selected.id, nudgeSize(selected, d[0] * step, d[1] * step), `key-size:${selected.id}`);
+    else replace(selected.id, moveAnnotation(selected, d[0] * step, d[1] * step), `key-move:${selected.id}`);
   };
 
-  /** A second click opens a text, and looks closer where there is no mark. */
-  const twice = (event: MouseEvent) => {
-    const mark = doc.annotations.find(({ id }) => id === last.current.id);
-    if (mark?.type === "text") desk.write(mark.id);
-    else if (mark || tool !== "select") return;
-    else if (look.near) look.showWhole();
-    else look.step(3, { x: event.clientX, y: event.clientY });
-  };
+  const handleSize = zoom > 0 ? 5 / zoom : 0;
 
-  const reach = zoom ? HANDLE / zoom : 0;
   return (
-    <div
-      ref={wall}
-      className="stage"
-      data-near={look.near || undefined}
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) desk.select(null);
-      }}
-      {...look.fingers}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- it stands in until the first drawing and is already small */}
-      {drawn || !stands ? null : <img className="first" src={firstPicture("editor")} alt="" fetchPriority="high" />}
-      {desk.opened && zoom ? (
-        <>
-          <div className="window">
-            <div
-              ref={sheet}
-              className="sheet"
-              data-clear={doc.background.kind === "transparent" || undefined}
-              data-drawn={drawn || undefined}
-              style={{ width, height, translate: `${Math.round((0.5 - view.x) * width)}px ${Math.round((0.5 - view.y) * height)}px` }}
-            >
-              <div
-                role="application"
-                tabIndex={0}
-                className="sheet-hand"
-                aria-label="Your picture. With a tool in hand, Enter adds a mark in the middle. The arrow keys move the chosen mark, Alt with an arrow key changes its size, Delete removes it."
-                onPointerDown={press}
-                onPointerMove={pull}
-                onPointerUp={release}
-                onPointerCancel={release}
-                onDoubleClick={twice}
-                onKeyDown={type}
-              >
-                <Scene doc={doc} assets={assets} label={t("{name}, framed", { name: shotTitle(shot) })} onDrawn={() => setDrawn(true)} />
-                {outline ? (
-                  <svg className="outline" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-                    {outline.line ? (
-                      <>
-                        <polygon points={outline.line} />
-                        <polygon points={outline.line} data-dashed={outline.dashed || undefined} />
-                      </>
-                    ) : null}
-                    {outline.handles.map(({ id, x, y }) => (
-                      <rect key={id} x={x - reach} y={y - reach} width={reach * 2} height={reach * 2} />
-                    ))}
-                  </svg>
-                ) : null}
-              </div>
-              {tool === "select" && !shown && !marking ? <Grips zoom={zoom} /> : null}
-              <CropMarks narrow={width < (onlySample(desk.bench) ? NARROW.withHint : NARROW.alone)} />
-            </div>
-          </div>
-          <StageNote look={look} width={width} height={height} room={room} />
-        </>
-      ) : null}
-      {desk.failed ? (
-        <p className="stage-failed" role="alert">
-          This picture cannot be opened. Replace it or remove it.
-        </p>
+    <div ref={wrapRef} className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+      {dispW > 0 ? (
+        <div
+          ref={hitRef}
+          role="application"
+          tabIndex={0}
+          aria-label="Preview canvas. With a drawing tool active, press Enter to add it in the middle. Arrow keys move the selected annotation, Alt plus arrow keys resize it, Delete removes it."
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onKeyDown={onKeyDown}
+          className={cn(
+            "bg-checker relative touch-none rounded-sm shadow-lg ring-1 shadow-black/10 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-brand dark:shadow-black/50 dark:ring-white/10",
+            tool !== "select" ? "cursor-crosshair" : "cursor-default",
+          )}
+          style={{ width: dispW, height: dispH }}
+        >
+          <canvas ref={canvasRef} data-testid="preview-canvas" className="block size-full select-none" />
+          {overlay ? (
+            <svg viewBox={`0 0 ${W} ${H}`} className="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">
+              {overlay.outline ? (
+                <>
+                  <polygon points={overlay.outline} fill="none" stroke="#ffffff" strokeWidth={3} vectorEffect="non-scaling-stroke" />
+                  <polygon points={overlay.outline} fill="none" stroke="#c026d3" strokeWidth={1.5} strokeDasharray={overlay.dashed ? "5 4" : undefined} vectorEffect="non-scaling-stroke" />
+                </>
+              ) : null}
+              {overlay.handles.map((h) => (
+                <rect
+                  key={h.id}
+                  x={h.x - handleSize}
+                  y={h.y - handleSize}
+                  width={handleSize * 2}
+                  height={handleSize * 2}
+                  rx={handleSize * 0.35}
+                  fill="#ffffff"
+                  stroke="#c026d3"
+                  strokeWidth={1.5}
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+            </svg>
+          ) : null}
+        </div>
       ) : null}
     </div>
-  );
-}
-
-/** The smallest upright box around some points. */
-function boundsOf(points: readonly Point[]): Rect {
-  const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
-  const [x, y] = [Math.min(...xs), Math.min(...ys)];
-  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
-}
-
-/** Where the exported picture ends, marked on the wall the way printers mark a sheet. */
-function CropMarks({ narrow }: { narrow: boolean }) {
-  return (
-    <svg className="crop-marks" aria-hidden="true">
-      <path d="M0-7V-19M-7 0H-19" />
-      <svg x="100%" overflow="visible">
-        <path d="M0-7V-19M7 0H19" />
-      </svg>
-      <svg y="100%" overflow="visible">
-        <path d={narrow ? "M-7 0H-19" : "M0 7V19M-7 0H-19"} />
-      </svg>
-      <svg x="100%" y="100%" overflow="visible">
-        <path d={narrow ? "M7 0H19" : "M0 7V19M7 0H19"} />
-      </svg>
-    </svg>
   );
 }
