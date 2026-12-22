@@ -1,8 +1,7 @@
 "use client";
 import { type ReactNode, useId, useState } from "react";
 import { normalizeHex } from "@/lib/shot/color";
-
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+import { clamp } from "@/lib/shot/geometry";
 
 type NumberProps = { label: string; value: number; min: number; max: number; step?: number; unit?: string; whole?: boolean; onChange: (value: number) => void };
 

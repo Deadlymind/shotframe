@@ -1,12 +1,11 @@
 "use client";
 import { type PointerEvent, useRef } from "react";
-import { applyMat } from "@/lib/shot/geometry";
+import { applyMat, clamp } from "@/lib/shot/geometry";
 import type { LayoutSettings } from "@/lib/shot/types";
 import { useDesk } from "./desk";
 
 type Hold = { turns: boolean; x: number; y: number; angle: number; far: number; from: LayoutSettings };
 
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 const degrees = (radians: number) => (radians * 180) / Math.PI;
 
 /** The nail and the wire turn the framed screenshot, its corners make it larger or smaller. The placard has the same as sliders. */

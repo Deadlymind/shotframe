@@ -20,7 +20,8 @@ import { Sign } from "./sign";
 
 const bare = { kind: "transparent" } as const;
 const MOST = 14;
-const hold = (angle: number) => Math.min(MOST, Math.max(-MOST, Math.round(angle * 10) / 10));
+const LEAST = -MOST;
+const hold = (angle: number) => Math.min(MOST, Math.max(LEAST, Math.round(angle * 10) / 10));
 
 /** How far the picture hangs from straight, in words. */
 function leaning(angle: number): string {
@@ -140,7 +141,7 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
   };
   const press = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 2 : 0.5;
-    const next = { ArrowLeft: angle - step, ArrowDown: angle - step, ArrowRight: angle + step, ArrowUp: angle + step, Home: -MOST, End: MOST }[event.key];
+    const next = { ArrowLeft: angle - step, ArrowDown: angle - step, ArrowRight: angle + step, ArrowUp: angle + step, Home: LEAST, End: MOST }[event.key];
     if (next === undefined) return;
     event.preventDefault();
     onAngle(hold(next));
@@ -183,7 +184,7 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
             role="slider"
             tabIndex={0}
             aria-label="Angle of the picture"
-            aria-valuemin={-MOST}
+            aria-valuemin={LEAST}
             aria-valuemax={MOST}
             aria-valuenow={angle}
             aria-valuetext={leaning(angle)}
@@ -197,7 +198,6 @@ export function Shop({ image, look, lookId, angle, own, onLook, onAngle, onOpen,
             {hung ? null : (
               <picture>
                 <source media="(max-width: 1080px)" srcSet={firstPicture("wall-tall")} />
-                {/* eslint-disable-next-line @next/next/no-img-element -- it is needed at once and is already small */}
                 <img className="first" src={firstPicture("wall-wide")} alt="" fetchPriority="high" />
               </picture>
             )}

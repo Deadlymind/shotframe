@@ -4,9 +4,9 @@ import { RegionCache } from "./blur";
 import { luminance, rgba } from "./color";
 import { fontStack, shadowPresets, type ShadowLayer } from "./defaults";
 import { drawFrame, roundRectPath } from "./frames";
-import { applyMat, computeLayout, type Layout } from "./geometry";
+import { applyMat, clamp, computeLayout, type Layout } from "./geometry";
 import { textDirection } from "./text";
-import type { Assets, Doc } from "./types";
+import type { Assets, Doc, Point } from "./types";
 
 /**
  * One renderer draws both the on-screen preview and the exported file; only the scale differs.

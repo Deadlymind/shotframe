@@ -1,9 +1,8 @@
+import { clamp } from "./shot/geometry";
 import type { Point, Rect } from "./shot/types";
 
 /** The part of a box that somebody has hold of: one or two of n, e, s and w, or null for the box itself. */
 export type BoxGrip = string | null;
-
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** Moves or resizes a box by a distance and keeps it inside the picture. All in fractions of the picture. */
 export function reshape(box: Rect, grip: BoxGrip, dx: number, dy: number, least: Point = { x: 0.03, y: 0.03 }): Rect {

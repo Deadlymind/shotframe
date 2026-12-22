@@ -1,15 +1,13 @@
 import { blurredRegion, pixelatedRegion, type RegionCache } from "./blur";
 import { readableOn, rgba } from "./color";
 import { createAnnotation, fontStack, toolLabels } from "./defaults";
-import { annotationUnit, getMeasureCtx } from "./geometry";
+import { annotationUnit, clamp, getMeasureCtx } from "./geometry";
 import { roundRectPath } from "./frames";
 import { graphemes, textDirection } from "./text";
 import { t } from "../../i18n";
 import type { Annotation, AnnotationType, BoxAnn, MagnifierAnn, Point, Rect, RedactAnn, ShotImage, SpotlightAnn, TextAnn } from "./types";
 
 /** Everything here works in screenshot pixels: (0, 0) is the screenshot's top-left corner. */
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 export function isRedaction(a: Annotation): a is RedactAnn {
   return a.type === "blur" || a.type === "pixelate" || a.type === "cover";

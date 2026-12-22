@@ -138,7 +138,7 @@ function measureCaption(doc: Doc, W: number, u: number, pad: number): CaptionBlo
 
 const PLACEHOLDER = { width: 1440, height: 900 };
 
-function clamp(v: number, lo: number, hi: number): number {
+export function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
