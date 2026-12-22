@@ -72,7 +72,7 @@ export function useActions(state: BenchState): Actions {
     const takeBack = () => now.current.takeBack();
     const project = (): Project => ({ ...now.current.bench, current: now.current.shot.id });
     /** For the message about a whole project that has gone: a button that brings it back, whatever has been done since. */
-    const bringBack = (before: Project, label: string) => ({ action: { label, onClick: () => now.current.exchange(before) } });
+    const bringBack = (before: Project) => ({ action: { label: "Bring back the last one", onClick: () => now.current.exchange(before) } });
 
     const trim: Actions["trim"] = (shot, whole) => {
       const inner = findTrim(croppedImage(whole, shot.crop));
@@ -89,7 +89,7 @@ export function useActions(state: BenchState): Actions {
         const next = await unpackProject(file);
         const [before, lost] = [project(), !onlySample(now.current.bench)];
         now.current.exchange(next);
-        toast.success(t("Opened {name}", { name: file.name }), lost ? bringBack(before, "Bring back the last one") : undefined);
+        toast.success(t("Opened {name}", { name: file.name }), lost ? bringBack(before) : undefined);
       } catch (error) {
         toast.error(reasonOf(error));
       }
@@ -196,7 +196,7 @@ export function useActions(state: BenchState): Actions {
       startAgain: () => {
         const before = project();
         now.current.exchange({ ...freshBench(), current: FIRST });
-        toast.success("Started again", bringBack(before, "Undo"));
+        toast.success("Started again", bringBack(before));
       },
     };
   }, []);

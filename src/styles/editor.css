@@ -25,10 +25,13 @@ body:has(.room) .k-sheet-keys {
 body:has(.room) .k-shortcut-groups {
   columns: 280px;
 }
-/* Messages hang in the free middle of the header, where they cover nothing. */
-body:has(.room) .k-toasts {
-  top: 8px;
-  bottom: auto;
+/* Messages hang at the top of the wall, between the rail and the placard, where they cover nothing that can be pressed. */
+@media (min-width: 900px) and (min-height: 501px), (min-width: 1081px) {
+  body:has(.room) .k-toasts:not([popover]) {
+    top: var(--below-bar, 118px);
+    bottom: auto;
+    inset-inline: 57px 322px;
+  }
 }
 .flips:dir(rtl) {
   transform: scaleX(-1);
@@ -1277,6 +1280,9 @@ body:has(.room) .k-toasts {
 
 /* In a low window everything around the picture steps back a little. */
 @media (min-width: 900px) and (max-height: 800px) {
+  body:has(.room) {
+    --below-bar: 108px;
+  }
   .room .site-head {
     padding-block: 6px 0;
   }
@@ -1305,6 +1311,10 @@ body:has(.room) .k-toasts {
 
 /* On a phone the wall is above, and what is open lies below it within reach of the thumb. */
 @media (max-width: 899px), (max-width: 1080px) and (max-height: 500px) {
+  /* Messages come up from the board, which stays free, and leave the picture alone. */
+  body:has(.room) {
+    --k-toast-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  }
   .room {
     --side: 12px;
     --below: clamp(196px, 40dvh + 24px, 380px);

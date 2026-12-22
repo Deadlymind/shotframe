@@ -251,6 +251,10 @@ test("keeps the work of two tabs apart, hands both back and clears both", async 
   await expect(offer).toBeVisible();
   await settle(page, 200);
   await shoot(page, "shotframe-two-tabs");
+  await page.setViewportSize(sizes.phone);
+  await settle(page, 200);
+  await shoot(page, "shotframe-phone-two-tabs");
+  await page.setViewportSize({ width: 1280, height: 720 });
   await offer.getByRole("button", { name: "Show the other one" }).click();
   await title(page).toContainText("Evening");
   await middleIs(page, "#1f4d3a");
@@ -479,7 +483,7 @@ test("saves a project and opens it again", async ({ page }, info) => {
   // The message brings the whole work back, whatever has been done since.
   await item(page, "Bottle green").click();
   await expect(section(page, "Look")).toContainText("Bottle green");
-  await page.locator(".k-toast", { hasText: "Started again" }).getByRole("button", { name: "Undo" }).click();
+  await page.locator(".k-toast", { hasText: "Started again" }).getByRole("button", { name: "Bring back the last one" }).click();
   await expect(page.locator(".switcher-name")).toContainText("Roadmap");
   await expect(section(page, "Look")).toContainText("Poster");
 

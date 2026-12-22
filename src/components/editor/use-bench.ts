@@ -81,27 +81,13 @@ export function useBench(): BenchState {
     setCurrent(whereToLook(followed, value, current));
   }
 
-  // The button in a message always takes back the newest step. So the message goes when another step follows, when its
-  // own has been taken back some other way, and when the visitor leaves the page.
-  const offered = useRef<{ result: Bench | null } | null>(null);
-  useEffect(() => {
-    const step = offered.current;
-    if (!step) return;
-    if (!step.result) step.result = value;
-    else if (step.result !== value) {
-      offered.current = null;
-      toast.dismiss(LAST_STEP);
-    }
-  }, [value]);
-  useEffect(() => () => toast.dismiss(LAST_STEP), []);
   const stepBack = useCallback(() => {
     setLive(null);
     undo();
   }, [undo]);
-  const takeBack = useCallback(() => {
-    offered.current = { result: null };
-    return { id: LAST_STEP, action: { label: "Undo", onClick: stepBack } };
-  }, [stepBack]);
+  // The kit takes a message with "Undo" away as soon as another step follows. It must not outlive this page either.
+  const takeBack = useCallback(() => ({ id: LAST_STEP, action: { label: "Undo", onClick: stepBack } }), [stepBack]);
+  useEffect(() => () => toast.dismiss(LAST_STEP), []);
   const exchange = useCallback(
     (project: Project) => {
       setLive(null);
