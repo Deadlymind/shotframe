@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-// Both designs of the app behind the real web server, at the real address: the browser is told that
-// deadlymind.com lives on this machine. The publish workflow starts the server.
+// Both designs of the app behind the real web server, at the real address. The publish workflow starts the
+// server and tells the machine that this address is its own, so no test ever talks to the live site.
 export default defineConfig({
   testDir: ".",
   outputDir: "../.results",
@@ -19,6 +19,6 @@ export default defineConfig({
     ignoreHTTPSErrors: true,
     serviceWorkers: "block",
     screenshot: "only-on-failure",
-    launchOptions: { args: ["--host-resolver-rules=MAP *.deadlymind.com 127.0.0.1:8443", "--ignore-certificate-errors", "--enable-unsafe-swiftshader"] },
+    launchOptions: { args: ["--host-resolver-rules=MAP *.deadlymind.com 127.0.0.1:443", "--ignore-certificate-errors", "--enable-unsafe-swiftshader"] },
   },
 });

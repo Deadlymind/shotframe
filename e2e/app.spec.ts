@@ -690,7 +690,7 @@ test("keeps the pages in one menu where the header has no room for them", async 
   const opener = page.getByRole("button", { name: "Menu", exact: true });
   await opener.click();
   const menu = page.getByRole("dialog", { name: "Menu" });
-  await expect(menu.getByRole("link")).toHaveText(["Editor", "FAQ", "Privacy"]);
+  await expect(menu.getByRole("link")).toHaveText(["Editor", "FAQ", "Privacy", "Classic design"]);
   await settle(page, 200);
   // It hangs below its button.
   const [button, hung] = [await middleOf(opener), await middleOf(menu)];

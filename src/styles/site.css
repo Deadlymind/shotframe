@@ -135,16 +135,24 @@
   box-shadow: inset 0 2px 0 var(--board-line);
 }
 
-@media (max-width: 720px) {
-  .site-head {
-    gap: 4px 8px;
-    padding-block: 8px;
-  }
+/* In Russian or Vietnamese the pages and the buttons need more room than a tablet has. */
+@media (max-width: 960px) {
   .site-head > nav {
     display: none;
   }
   .site-tools .pages-button {
     display: inline-grid;
+  }
+}
+@media (min-width: 721px) {
+  .pages .ld-design-row {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .site-head {
+    gap: 4px 8px;
+    padding-block: 8px;
   }
   .site-tools .ld-design {
     display: none;

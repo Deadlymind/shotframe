@@ -31,6 +31,7 @@ const cookie = async (context: BrowserContext, address = home) => (await context
 
 /** Presses the button. In the new design it stands in the menu on a phone. */
 async function press(page: Page, here: Design): Promise<void> {
+  await shows(page, here);
   const seen = button(page, here).filter({ visible: true }).first();
   if (!(await seen.isVisible())) await page.getByRole("button", { name: /^menu$|^pages$|open menu/i }).first().click();
   await seen.click();
@@ -84,6 +85,27 @@ for (const route of new Set(["/", tool]))
     await shows(page, "classic");
     expect(faults).toEqual([]);
   });
+
+test("open work in the classic design is not lost", async ({ page, context }) => {
+  await page.goto(tool);
+  await shows(page, "classic");
+  const keeps = await page.locator("script[data-keeps]").count();
+  const field = page.locator("textarea, input, canvas, [contenteditable]").first();
+  test.skip(!keeps && !(await field.count()), "nobody can work on this page");
+  if (!keeps) {
+    await field.dispatchEvent("input", { bubbles: true });
+    const opened = context.waitForEvent("page");
+    await button(page, "classic").filter({ visible: true }).first().click();
+    const beside = await opened;
+    await shows(beside, "new");
+    expect(new URL(beside.url()).pathname).toBe(tool);
+    await shows(page, "classic");
+    await expect(page).toHaveURL((address) => !address.searchParams.has("look"));
+  } else {
+    await press(page, "classic");
+    expect(context.pages()).toHaveLength(1);
+  }
+});
 
 test("the button works before the page is awake", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL: home });
@@ -182,6 +204,7 @@ function squeezed(): string[] {
     bar: Math.round(bar.getBoundingClientRect().height),
     high: things.map((one) => Math.round(one.getBoundingClientRect().height)),
     wider: things.map((one) => one.scrollWidth - one.clientWidth),
+    out: things.map((one) => Math.max(0, -one.getBoundingClientRect().left, one.getBoundingClientRect().right - innerWidth)),
   });
   const now = measure();
   const mine = shown.getBoundingClientRect();
@@ -201,6 +224,7 @@ function squeezed(): string[] {
   things.forEach((one, index) => {
     if (now.high[index] > without.high[index] + 1) faults.push(`"${name(one)}" wraps`);
     if (now.wider[index] > Math.max(0, without.wider[index]) + 1) faults.push(`"${name(one)}" is cut off`);
+    if (now.out[index] > without.out[index] + 1) faults.push(`"${name(one)}" leaves the window by ${Math.round(now.out[index])}`);
   });
   return faults;
 }
@@ -233,8 +257,8 @@ for (const design of ["classic", "new"] as const)
           await page.setViewportSize({ width, height: 800 });
           await page.waitForTimeout(40);
           for (const fault of await page.evaluate(squeezed)) faults.push(`${language} ${width}: ${fault}`);
-          // Somebody with a small phone finds it, too.
-          if (language === "en" && !(await button(page, design).filter({ visible: true }).count())) {
+          // Somebody with a small phone finds it, too. A full tool bar may leave it to the home page.
+          if (language === "en" && (route === "/" || width >= 390) && !(await button(page, design).filter({ visible: true }).count())) {
             await page.getByRole("button", { name: /^menu$|^pages$|open menu/i }).first().click();
             if (!(await button(page, design).filter({ visible: true }).count())) faults.push(`${width}: no button`);
             await page.keyboard.press("Escape");
