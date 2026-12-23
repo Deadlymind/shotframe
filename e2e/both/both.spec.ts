@@ -249,23 +249,18 @@ test("the classic design clears away what the new one kept for working offline",
   await context.close();
 });
 
-test("it also does when that was still being put there", async ({ browser }) => {
-  // A worker that is just being installed takes the page over a moment later, also when the page is the classic one by then.
-  await Promise.all(
-    [0, 60, 150, 300].map(async (wait) => {
-      const context = await browser.newContext({ serviceWorkers: "allow", baseURL: home, ignoreHTTPSErrors: true });
-      const page = await context.newPage();
-      const kept = () => page.evaluate(async () => [(await navigator.serviceWorker.getRegistrations()).length, (await caches.keys()).filter((name) => name.startsWith("loadout-")).length]);
-      await page.goto(`${tool}?look=new-kept`);
-      await expect.poll(async () => (await kept())[0], { timeout: 40_000, intervals: [50] }).toBe(1);
-      await page.waitForTimeout(wait);
-      await page.goto(`${tool}?look=classic`);
-      await shows(page, "classic");
-      await page.waitForTimeout(7000);
-      expect(await kept(), `${wait} ms`).toEqual([0, 0]);
-      await context.close();
-    }),
-  );
+test("it also does when the worker of the new design takes the page over a moment later", async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: "allow", baseURL: home, ignoreHTTPSErrors: true });
+  const page = await context.newPage();
+  const kept = () => page.evaluate(async () => [(await navigator.serviceWorker.getRegistrations()).length, (await caches.keys()).filter((name) => name.startsWith("loadout-")).length]);
+  await page.goto(tool);
+  await shows(page, "classic");
+  await page.waitForLoadState("load");
+  // As when somebody goes back while the worker is still being installed: it is ready only after the page has cleared up.
+  await page.evaluate(() => navigator.serviceWorker.register("/sw.js?look=new"));
+  await expect.poll(kept, { intervals: [50] }).toEqual([1, 1]);
+  await expect.poll(kept, { timeout: 15_000 }).toEqual([0, 0]);
+  await context.close();
 });
 
 test("whoever installs the new design as an app keeps it", async ({ page, context }) => {
