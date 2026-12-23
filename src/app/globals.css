@@ -181,3 +181,18 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* The Dutch word for a screenshot has sixteen letters. It stays whole in the headlines. */
+@media (max-width: 400px) {
+  html[lang="nl"] h1.text-4xl {
+    font-size: clamp(1.9rem, 9.6vw, 2.25rem);
+  }
+  html[lang="nl"] h2.text-3xl {
+    font-size: clamp(1.3rem, 7vw, 1.75rem);
+  }
+}
+@media (min-width: 1024px) and (max-width: 1060px) {
+  html[lang="nl"] h1.text-4xl {
+    font-size: 2.9rem;
+  }
+}
