@@ -232,6 +232,24 @@ async function visit(browser: Browser, design: Design, route: string): Promise<P
   await shows(page, design);
   return page;
 }
+/** Words in the header that are torn apart in the middle. Japanese and Chinese may break between signs. */
+const torn = () => {
+  const words = new Set<string>();
+  for (const one of document.querySelectorAll<HTMLElement>("header a, header button")) {
+    if (!one.getClientRects().length || one.closest(".ld-lang")) continue;
+    const walk = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
+    for (let text = walk.nextNode() as Text | null; text; text = walk.nextNode() as Text | null)
+      for (const word of text.data.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        const lines = new Set([...range.getClientRects()].filter((box) => box.width > 0).map((box) => Math.round(box.top)));
+        if (lines.size > 1 && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(word[0])) words.add(word[0]);
+      }
+  }
+  return [...words];
+};
+
 /** The heights of the buttons with words in the header. */
 const heights = () =>
   [...document.querySelectorAll<HTMLElement>("header a, header button")].filter((one) => one.getClientRects().length && !one.getAttribute("aria-label") && !one.closest("nav, .ld-lang")).map((one) => Math.round(one.getBoundingClientRect().height));
@@ -261,6 +279,7 @@ for (const design of ["classic", "new"] as const)
           await page.setViewportSize({ width, height: 800 });
           await page.waitForTimeout(40);
           for (const fault of await page.evaluate(squeezed)) faults.push(`${language} ${width}: ${fault}`);
+          for (const word of await page.evaluate(torn)) faults.push(`${language} ${width}: "${word}" is torn apart`);
           // Somebody with a small phone finds it, too. A full tool bar may leave it to the home page.
           if (language === "en" && (route === "/" || width >= 390) && !(await button(page, design).filter({ visible: true }).count())) {
             await page.getByRole("button", { name: /^menu$|^pages$|open menu/i }).first().click();
