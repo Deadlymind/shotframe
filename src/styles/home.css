@@ -171,14 +171,16 @@
 .shelf-item:hover .shelf-frame {
   outline-width: 2px;
 }
-/* A long name may use most of the gap to the next frame. */
+/* A name of several words takes a second line. A single long word may use most of the gap to the next frame. */
 .shelf-name {
-  margin-inline-end: calc(7px - var(--gap));
   font-size: 15px;
   font-weight: 550;
   font-stretch: 95%;
   line-height: 1.2;
-  hyphens: auto;
+  hyphens: manual;
+}
+.shelf-name[data-long] {
+  margin-inline-end: calc(7px - var(--gap));
 }
 .shelf-item:has(:checked) .shelf-name {
   font-weight: 750;
