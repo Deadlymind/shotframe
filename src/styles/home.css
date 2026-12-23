@@ -620,6 +620,8 @@
   /* The frames stand above words that come before them in the page. Their row is there from the start, so nothing jumps when they arrive. */
   .shop-front {
     display: grid;
+    /* As wide as the screen. Without this the column grew with a long word, and the sign saw no reason to step down. */
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto min(78vw, 42svh) minmax(124px, auto) auto auto;
     align-content: start;
   }
