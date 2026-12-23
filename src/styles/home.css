@@ -810,3 +810,40 @@
     font-size: 16px;
   }
 }
+
+/* Between phones and laptops the shut strips are as narrow as the spine of a book, so their names run along them. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .strip:not([data-open]) .strip-name {
+    inset: auto auto 0 0;
+    column-gap: 0;
+    padding: 16px 14px;
+    text-align: end;
+    white-space: nowrap;
+    writing-mode: vertical-rl;
+  }
+  [dir="rtl"] .strip:not([data-open]) .strip-name {
+    inset: auto 0 0 auto;
+  }
+}
+/* Upright tablets have the height for two rows of frames, and then every name fits below its own. */
+@media (min-width: 761px) and (max-width: 960px) and (min-height: 901px) {
+  .shelf {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .shelf-name,
+  .shelf-name[data-long] {
+    margin-inline-end: 0;
+    font-size: 15px;
+    font-stretch: 95%;
+  }
+}
+@media (min-width: 761px) and (max-width: 960px) {
+  html:not([lang="en"]) .shelf {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  html:not([lang="en"]) .shelf-name {
+    margin-inline-end: 0;
+    font-size: 15px;
+    font-stretch: 95%;
+  }
+}
