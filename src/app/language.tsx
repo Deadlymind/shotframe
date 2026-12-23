@@ -409,9 +409,10 @@ export function LanguageRuntime() {
       let map: Dictionary = {};
       if (lang !== "en") {
         try {
-          const response = await fetch(
-            "/locales/" + lang + ".json?v=20261222-4",
-            { credentials: "omit" },
+          // Only a second failure counts: the first may just be a page that is being left.
+          const load = () => fetch("/locales/" + lang + ".json?v=20261222-4", { credentials: "omit" });
+          const response = await load().catch(() =>
+            new Promise((again) => setTimeout(again, 900)).then(load),
           );
           if (!response.ok) throw Error();
           map = await response.json();
