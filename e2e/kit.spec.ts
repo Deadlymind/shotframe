@@ -253,6 +253,15 @@ test.describe("without a connection", () => {
     test.setTimeout(120_000);
     await page.goto(app.at);
     await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 50_000 });
+    // The worker also keeps what the browser happens to ask for while there is a connection, such as the data of pages
+    // whose links have been on the screen. Here it has nothing but what it is told to keep.
+    await page.evaluate(async () => {
+      const told = await (await fetch("/sw.js")).text();
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        for (const { url } of await cache.keys()) if (!told.includes(JSON.stringify(new URL(url).pathname))) await cache.delete(url);
+      }
+    });
     /** Follows a link of the start page. Is what only this visit knows still there? */
     const stays = async (step: string) => {
       await page.goto("/");

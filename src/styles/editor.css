@@ -1914,3 +1914,21 @@ body:has(.room) .k-shortcut-groups {
     width: max(100% - 40px, min(200px, var(--room)));
   }
 }
+/* On the smallest phones "Exportieren" stays one word. The arrow alone stands for the format there. */
+@media (max-width: 350px) {
+  html:not([lang="en"]) .bar-side {
+    min-width: 40px;
+  }
+  html:not([lang="en"]) .bar .bar-options .num {
+    display: none;
+  }
+  html:not([lang="en"]) .bar .bar-export .btn {
+    padding-inline: 8px;
+  }
+  html:not([lang="en"]) .bar .bar-export .btn-main {
+    min-width: min-content;
+    font-size: 14px;
+    overflow-wrap: normal;
+    hyphens: manual;
+  }
+}
