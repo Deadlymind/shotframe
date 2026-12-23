@@ -185,10 +185,10 @@
 /* The Dutch word for a screenshot has sixteen letters. It stays whole in the headlines. */
 @media (max-width: 400px) {
   html[lang="nl"] h1.text-4xl {
-    font-size: clamp(1.9rem, 9.6vw, 2.25rem);
+    font-size: clamp(1.8rem, 9.1vw, 2.25rem);
   }
   html[lang="nl"] h2.text-3xl {
-    font-size: clamp(1.3rem, 6.6vw, 1.75rem);
+    font-size: clamp(1.2rem, 6.2vw, 1.75rem);
   }
 }
 @media (min-width: 1024px) and (max-width: 1060px) {
@@ -215,5 +215,13 @@ html:not([lang="en"]) .grid.grid-cols-4 > button[data-slot="button"] {
 @media (min-width: 768px) and (max-width: 800px) {
   html:is([lang="ru"], [lang="uk"]) header .ms-auto.flex {
     gap: 2px;
+  }
+}
+
+/* "Paste from the clipboard" stays inside the dotted frame. */
+@media (max-width: 345px) {
+  html:not([lang="en"]) .mt-6.flex.flex-wrap.justify-center > [data-slot="button"] {
+    padding-inline: 8px;
+    font-size: 13px;
   }
 }
