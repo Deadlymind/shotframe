@@ -785,3 +785,26 @@
     margin-block-end: 26px;
   }
 }
+/* Small phones: with wide letters the share of a colour goes under its code. */
+@media (max-width: 400px) {
+  .mix > * {
+    min-width: 0;
+  }
+  .tones ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+    font-size: 17px;
+  }
+  .tones li {
+    flex-wrap: wrap;
+    gap: 0 8px;
+  }
+  .tones li i {
+    flex: none;
+  }
+}
+@media (max-width: 350px) {
+  .tones ol {
+    font-size: 16px;
+  }
+}

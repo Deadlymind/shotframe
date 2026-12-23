@@ -2,7 +2,7 @@
 import { type CSSProperties, useRef } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, CircleStop, ClipboardCopy, ClipboardPaste, Download, FolderOpen, Images, ImagePlus, ListRestart, Package, Redo2, Save, ShieldCheck, Undo2 } from "lucide-react";
 import { closeFlyout, Flyout } from "@/components/site/flyout";
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { holdsMore } from "@/lib/shot/clean";
 import { PROJECT_ENDING } from "@/lib/shot/project";
 import { formatInfo } from "@/lib/shot/export";
@@ -102,7 +102,7 @@ function ProjectMenu() {
           {refused ? (
             "This browser does not keep your work. Save a project before you close the page."
           ) : savedAt ? (
-            <span data-user-content="">{t("Kept in this browser, last at {time}", { time: new Date(savedAt).toLocaleTimeString(undefined, { timeStyle: "short" }) })}</span>
+            <span data-user-content="">{t("Kept in this browser, last at {time}", { time: new Date(savedAt).toLocaleTimeString(locale(), { timeStyle: "short" }) })}</span>
           ) : (
             "Your work is kept in this browser while you go."
           )}
