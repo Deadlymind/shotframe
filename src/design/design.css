@@ -63,6 +63,15 @@ html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) .ld-design span {
     column-gap: 10px;
   }
 }
+/* Outside English the classic header may break words anywhere. On a tablet that tore "Возможност/и" apart. */
+@media (min-width: 721px) and (max-width: 1100px) {
+  html:not([lang="en"]) header:has([data-design="new"]) :is(a, button):not([aria-label]) {
+    overflow-wrap: break-word;
+  }
+  header:has([data-design="new"]) :has(> nav) > a {
+    flex-shrink: 0;
+  }
+}
 html[dir="rtl"] .ld-lang.ld-design {
   direction: rtl;
 }
