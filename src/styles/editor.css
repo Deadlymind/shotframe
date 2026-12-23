@@ -1914,14 +1914,8 @@ body:has(.room) .k-shortcut-groups {
     width: max(100% - 40px, min(200px, var(--room)));
   }
 }
-/* On the smallest phones "Exportieren" stays one word. The arrow alone stands for the format there. */
-@media (max-width: 350px) {
-  html:not([lang="en"]) .bar-side {
-    min-width: 40px;
-  }
-  html:not([lang="en"]) .bar .bar-options .num {
-    display: none;
-  }
+/* On small phones "Exportieren" stays one word. */
+@media (max-width: 379px) {
   html:not([lang="en"]) .bar .bar-export .btn {
     padding-inline: 8px;
   }
@@ -1930,5 +1924,14 @@ body:has(.room) .k-shortcut-groups {
     font-size: 14px;
     overflow-wrap: normal;
     hyphens: manual;
+  }
+}
+/* On the smallest ones the arrow alone stands for the format. */
+@media (max-width: 350px) {
+  html:not([lang="en"]) .bar-side {
+    min-width: 40px;
+  }
+  html:not([lang="en"]) .bar .bar-options .num {
+    display: none;
   }
 }
