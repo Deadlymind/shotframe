@@ -83,6 +83,12 @@ body:has(.room) .k-shortcut-groups {
   font-weight: 650;
   cursor: pointer;
 }
+/* Beside longer buttons a small window has no room for the name of the only picture. */
+@media (max-width: 600px) {
+  html:not([lang="en"]) .switcher:not([data-many]) .switcher-name {
+    display: none;
+  }
+}
 .switcher-name:hover bdi {
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -1934,4 +1940,9 @@ body:has(.room) .k-shortcut-groups {
   html:not([lang="en"]) .bar .bar-options .num {
     display: none;
   }
+}
+
+/* The name of the row stays whole, the choice beside it takes a second line. */
+html:not([lang="en"]) .export-sizes summary > b {
+  flex: none;
 }

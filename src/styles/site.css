@@ -66,9 +66,10 @@
   text-decoration: none;
 }
 
+/* The words keep their width, and the row of links takes a second line. In Russian they had stood letter under letter on tablets. */
 .site-foot {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(300px, 1fr) minmax(0, auto);
   gap: 18px 48px;
   align-items: end;
   padding: 44px var(--side) 40px;
@@ -418,5 +419,11 @@
   }
   .lost .hung {
     width: min(100%, 46svh);
+  }
+}
+
+@media (max-width: 420px) {
+  html:not([lang="en"]) .pages .choice {
+    font-size: 19px;
   }
 }

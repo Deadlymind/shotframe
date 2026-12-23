@@ -1,0 +1,3 @@
+# Things that the check "Words" may find, because they are right as they are.
+# A colour that is chosen stands out of its row on purpose.
+^classic /editor/ .* hangs out by 4 px
