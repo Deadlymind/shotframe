@@ -225,3 +225,19 @@ html:not([lang="en"]) .grid.grid-cols-4 > button[data-slot="button"] {
     font-size: 13px;
   }
 }
+
+/* The menu for the use of the picture keeps to its row on small phones. */
+@media (max-width: 345px) {
+  html:not([lang="en"]) [data-slot="select-trigger"] {
+    width: 0;
+    min-width: 100%;
+  }
+}
+
+/* The three steps stand beside each other on tablets: "schermafbeelding" stays whole there. */
+@media (min-width: 640px) and (max-width: 880px) {
+  html[lang="nl"] li.relative.rounded-2xl > h3.text-lg {
+    font-size: 1rem;
+    letter-spacing: -0.01em;
+  }
+}
