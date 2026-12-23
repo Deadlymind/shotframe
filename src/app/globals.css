@@ -196,3 +196,24 @@
     font-size: 2.9rem;
   }
 }
+
+/* The names of the shadows stay inside their buttons, four in a row. */
+html:not([lang="en"]) .grid.grid-cols-4 > button[data-slot="button"] {
+  padding-inline: 1px;
+  letter-spacing: -0.01em;
+}
+@media (max-width: 379px) {
+  html[lang="pt"] .grid.grid-cols-4 > button[data-slot="button"] {
+    font-size: 10.6px;
+  }
+}
+@media (max-width: 345px) {
+  html[lang="pt"] .grid.grid-cols-4 > button[data-slot="button"] {
+    font-size: 10.2px;
+  }
+}
+@media (min-width: 768px) and (max-width: 800px) {
+  html:is([lang="ru"], [lang="uk"]) header .ms-auto.flex {
+    gap: 2px;
+  }
+}
