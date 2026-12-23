@@ -123,6 +123,18 @@ test("language and theme stay when the design changes", async ({ page }) => {
   }
 });
 
+test("a language stays chosen when the page is left before its words are there", async ({ page }) => {
+  await page.goto("/");
+  await shows(page, "classic");
+  await page.route(/\/locales\/de\.json/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue().catch(() => {});
+  });
+  await page.locator("header .ld-lang:not(.ld-design) select").first().selectOption("de");
+  await press(page, "classic");
+  await expect(page.locator("html")).toHaveAttribute("lang", "de", { timeout: 10_000 });
+});
+
 test("a shared link opens the new design for one visit", async ({ page, context }) => {
   await page.goto(`${tool}?look=new`);
   await shows(page, "new");
