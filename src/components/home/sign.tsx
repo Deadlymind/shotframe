@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 /**
  * The headline, painted like the sign over a shop: one line that is exactly as wide as the wall. The
  * same words are longer in German and shorter in Chinese, so the size is measured, not guessed.
- * Without scripts the size from the style sheet stays, which fits the English words.
+ * The size in the style sheet fits the English words, so nothing moves when the page wakes up.
  */
 export function Sign({ children }: { children: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -62,8 +62,10 @@ export function Sign({ children }: { children: string }) {
   }, []);
 
   return (
-    <h1 ref={heading} className="sign">
-      {children}
-    </h1>
+    <div className="sign-room">
+      <h1 ref={heading} className="sign">
+        {children}
+      </h1>
+    </div>
   );
 }

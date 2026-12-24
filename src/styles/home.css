@@ -33,9 +33,12 @@
   flex-direction: column;
   padding-inline: var(--side);
 }
-.shop .sign {
+.sign-room {
   position: relative;
   z-index: 3;
+  container-type: inline-size;
+}
+.shop .sign {
   font-size: min(8.5vw, 20svh);
   line-height: 0.98;
   letter-spacing: -0.02em;
@@ -43,10 +46,16 @@
   overflow-wrap: normal;
   hyphens: manual;
 }
-/* As large as components/home/sign.tsx makes the English words, so that nothing moves when the page wakes up. */
+/* As large as components/home/sign.tsx makes the English words, so that nothing moves when the page wakes up:
+   one line over the whole wall, or two on a phone held upright. */
 @media (min-width: 761px), (min-width: 561px) and (max-height: 500px) {
   html[lang="en"] .shop .sign {
-    font-size: min(calc((100vw - var(--scroll) - 2 * var(--side)) * 0.1158), 20svh, 11.5vw);
+    font-size: min(calc(100cqw * 0.1163), 20svh, 11.5vw);
+  }
+}
+@media (max-width: 760px) and (min-height: 501px), (max-width: 560px) {
+  html[lang="en"] .shop .sign {
+    font-size: calc(100cqw * 0.1735);
   }
 }
 .shop-room {
@@ -563,7 +572,7 @@
     grid-template: "sign sign" auto "words hang" 1fr "shelf shelf" auto "card card" auto / minmax(236px, 0.44fr) minmax(0, 1fr);
     column-gap: 28px;
   }
-  .shop .sign {
+  .sign-room {
     grid-area: sign;
   }
   .shop-room {
@@ -633,7 +642,7 @@
     grid-template-rows: auto min(78vw, 42svh) minmax(124px, auto) auto auto;
     align-content: start;
   }
-  .shop .sign {
+  .sign-room {
     grid-row: 1;
   }
   .hang {
@@ -755,8 +764,10 @@
 
 /* A phone held sideways: the words stand beside the picture, so that both are seen at once. */
 @media (min-width: 561px) and (max-width: 1080px) and (max-height: 500px) {
-  .shop .sign {
+  .sign-room {
     grid-area: sign;
+  }
+  .shop .sign {
     padding: 0;
     font-size: min(8.5vw, 20svh);
   }

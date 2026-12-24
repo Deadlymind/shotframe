@@ -27,8 +27,6 @@
   --on-mark: var(--ground);
 
   --side: clamp(16px, 3.4vw, 60px);
-  /* What the scrollbar of a PC takes from the width: 100vw counts it in, the page does not get it. */
-  --scroll: 0px;
   --type: var(--font-mona), "Loadout Script", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 
   --k-paper: var(--paper);
@@ -40,11 +38,6 @@
   --k-radius: 0px;
   --k-font: var(--type);
   --k-display: var(--type);
-}
-@media (hover: hover) and (pointer: fine) {
-  :root {
-    --scroll: 17px;
-  }
 }
 .dark {
   color-scheme: dark;
