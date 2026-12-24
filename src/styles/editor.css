@@ -1811,6 +1811,9 @@ body:has(.room) .k-shortcut-groups {
     width: 32px;
     margin-inline: var(--side) 4px;
     overflow: clip;
+  }
+  /* Outside English every word of a header may be broken, and the hidden name had made the bar 240 pixels high. */
+  .room > .site-head > a.brand.brand[translate] {
     white-space: nowrap;
   }
   .room .site-tools {
