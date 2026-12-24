@@ -43,6 +43,12 @@
   overflow-wrap: normal;
   hyphens: manual;
 }
+/* As large as components/home/sign.tsx makes the English words, so that nothing moves when the page wakes up. */
+@media (min-width: 761px), (min-width: 561px) and (max-height: 500px) {
+  html[lang="en"] .shop .sign {
+    font-size: min(calc((100vw - var(--scroll) - 2 * var(--side)) * 0.1158), 20svh, 11.5vw);
+  }
+}
 .shop-room {
   flex: 1;
   display: grid;
