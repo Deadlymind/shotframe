@@ -59,7 +59,7 @@ describe("the list of apps", () => {
   });
 
   it("sends files only to apps that can take them", () => {
-    const [codes, trace] = ["demotrail", "charttrace"].map((id) => appOf(id));
+    const [codes, trace] = ["qrstudio", "charttrace"].map((id) => appOf(id));
     if (!codes || !trace) throw new Error("an app is missing");
     expect([answers(codes, "shotframe.deadlymind.com"), answers(trace, "formforge.localhost")]).toEqual([true, true]);
   });
